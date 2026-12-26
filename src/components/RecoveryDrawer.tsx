@@ -16,6 +16,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useChupkeSe } from "@/lib/store";
 import { formatINR } from "@/lib/finance";
 import {
@@ -53,30 +54,34 @@ export function RecoveryDrawer() {
     setAudioCache((prev) => ({ ...prev, [key]: audioUrl }));
   }, []);
 
-  if (!activeRecoveryLeak) return null;
-
-  const cacheKey = `${activeRecoveryLeak.id}::${language}`;
+  const cacheKey = activeRecoveryLeak
+    ? `${activeRecoveryLeak.id}::${language}`
+    : "";
 
   return (
-    <RecoveryDrawerPanel
-      key={activeRecoveryLeak.id}
-      leak={activeRecoveryLeak}
-      language={language}
-      cacheKey={cacheKey}
-      kit={kitCache[cacheKey] ?? null}
-      cachedAudioUrl={audioCache[cacheKey] ?? null}
-      onCacheKit={handleCacheKit}
-      onCacheAudio={handleCacheAudio}
-      onClose={closeRecoveryDrawer}
-      onMarkDisputed={() => {
-        updateLeakStatus(activeRecoveryLeak.id, "disputed");
-        closeRecoveryDrawer();
-      }}
-      onMarkRecovered={(amount) => {
-        updateLeakStatus(activeRecoveryLeak.id, "recovered", amount);
-        closeRecoveryDrawer();
-      }}
-    />
+    <AnimatePresence>
+      {activeRecoveryLeak && (
+        <RecoveryDrawerPanel
+          key={activeRecoveryLeak.id}
+          leak={activeRecoveryLeak}
+          language={language}
+          cacheKey={cacheKey}
+          kit={kitCache[cacheKey] ?? null}
+          cachedAudioUrl={audioCache[cacheKey] ?? null}
+          onCacheKit={handleCacheKit}
+          onCacheAudio={handleCacheAudio}
+          onClose={closeRecoveryDrawer}
+          onMarkDisputed={() => {
+            updateLeakStatus(activeRecoveryLeak.id, "disputed");
+            closeRecoveryDrawer();
+          }}
+          onMarkRecovered={(amount) => {
+            updateLeakStatus(activeRecoveryLeak.id, "recovered", amount);
+            closeRecoveryDrawer();
+          }}
+        />
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -105,6 +110,9 @@ function RecoveryDrawerPanel({
   onMarkDisputed,
   onMarkRecovered,
 }: RecoveryDrawerPanelProps) {
+  const [isDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 640 : true
+  );
   const [activeTab, setActiveTab] = useState<DrawerTab>("email");
   const [editedEmailByKey, setEditedEmailByKey] = useState<
     Record<string, string>
@@ -280,23 +288,37 @@ function RecoveryDrawerPanel({
   ];
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.18 }}
       className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end"
       role="dialog"
       aria-modal="true"
       aria-labelledby="recovery-drawer-title"
     >
-      <div
-        className="fixed inset-0 bg-[#16221B]/50 backdrop-blur-[1px]"
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      <div className="relative z-10 flex max-h-[90dvh] sm:max-h-none sm:h-full w-full sm:max-w-lg flex-col rounded-t-2xl sm:rounded-none bg-[#F4F2EC] border-t sm:border-t-0 sm:border-l border-[#D8D5CA] shadow-[0_-12px_36px_rgba(22,34,27,0.22)] sm:shadow-[-12px_0_36px_rgba(22,34,27,0.16)] overflow-hidden">
+      <motion.div
+        initial={isDesktop ? { x: "100%" } : { y: "100%" }}
+        animate={{ x: 0, y: 0 }}
+        exit={isDesktop ? { x: "100%" } : { y: "100%" }}
+        transition={{ type: "spring", stiffness: 380, damping: 34 }}
+        className="relative z-10 flex max-h-[90dvh] sm:max-h-none sm:h-full w-full sm:max-w-lg flex-col rounded-t-2xl sm:rounded-none bg-[var(--bg-canvas)] border-t sm:border-t-0 sm:border-l border-[var(--border-hairline)] shadow-[0_-12px_36px_rgba(17,26,21,0.28)] sm:shadow-[-12px_0_36px_rgba(17,26,21,0.22)] overflow-hidden"
+      >
         {/* Clean Header */}
-        <div className="bg-[#FDFCF9] border-b border-[#D8D5CA] px-4 sm:px-5 pt-2.5 sm:pt-4 pb-3.5">
+        <div className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-5 pt-2.5 sm:pt-4 pb-3.5">
           <div
-            className="sm:hidden mx-auto mb-2.5 h-1 w-10 rounded-full bg-[#B8C0A8]"
+            className="sm:hidden mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--border-strong)]"
             aria-hidden="true"
           />
 
@@ -304,30 +326,31 @@ function RecoveryDrawerPanel({
             <div className="flex items-baseline gap-2.5 min-w-0">
               <h2
                 id="recovery-drawer-title"
-                className="text-[17px] font-semibold tracking-[-0.015em] text-[#16221B] truncate"
+                className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)] truncate"
               >
                 {leak.merchant}
               </h2>
-              <span className="tabular-nums text-[15px] font-semibold text-[#B33A2A] shrink-0">
+              <span className="tabular-nums text-[15px] font-semibold text-[var(--danger)] shrink-0">
                 {formatINR(leak.amountInr)}
                 {leak.isRecurringMonthly ? "/mo" : ""}
               </span>
             </div>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.92 }}
               onClick={onClose}
               aria-label="Close"
-              className="h-8 w-8 rounded-[8px] border border-[#D8D5CA] bg-[#FDFCF9] hover:bg-[#E9E6DD] text-[#3F4F45] hover:text-[#16221B] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              className="h-8 w-8 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-well)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" strokeWidth={1.6} />
-            </button>
+            </motion.button>
           </div>
 
           <div className="mt-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[#E9E6DD] border border-[#D8D5CA] px-2.5 py-1 text-[11.5px] font-medium text-[#3F4F45] max-w-full">
+            <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[var(--bg-well)] border border-[var(--border-hairline)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] max-w-full">
               <Scale
-                className="h-3 w-3 text-[#68756A] shrink-0"
+                className="h-3 w-3 text-[var(--ink-muted)] shrink-0"
                 strokeWidth={1.6}
               />
               <span className="truncate">
@@ -337,85 +360,106 @@ function RecoveryDrawerPanel({
           </div>
         </div>
 
-        {/* 3 Crisp Tabs */}
-        <div className="bg-[#FDFCF9] border-b border-[#D8D5CA] px-4 sm:px-5 flex items-center gap-6 shrink-0">
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative py-2.5 text-[13px] whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? "text-[#16221B] font-semibold"
-                    : "text-[#68756A] hover:text-[#16221B]"
-                }`}
-              >
-                {tab.label}
-                {active && (
-                  <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#16221B] rounded-t-full" />
-                )}
-              </button>
-            );
-          })}
+        {/* 3 Crisp Pill Tabs with Gliding Spring Indicator */}
+        <div className="bg-[var(--bg-surface)] border-b border-[var(--border-hairline)] px-4 sm:px-5 py-2.5 shrink-0">
+          <div
+            role="tablist"
+            aria-label="Recovery kit sections"
+            className="inline-flex items-center rounded-full bg-[var(--bg-well)] p-1 border border-[var(--border-hairline)] gap-0.5"
+          >
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative px-3.5 py-1.5 rounded-full text-[12.5px] whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? "text-[var(--ink-primary)] font-semibold"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="recovery-tab-pill"
+                      transition={{
+                        type: "spring",
+                        stiffness: 440,
+                        damping: 32,
+                      }}
+                      className="absolute inset-0 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5">
           {isLoadingKit && (
             <div className="editorial-card p-4 space-y-3">
-              <div className="flex items-center gap-2 text-[13px] text-[#3F4F45]">
+              <div className="flex items-center gap-2 text-[13px] text-[var(--ink-secondary)]">
                 <Loader2
-                  className="h-4 w-4 animate-spin text-[#284B45]"
+                  className="h-4 w-4 animate-spin text-[var(--prism)]"
                   strokeWidth={1.8}
                 />
                 <span>Drafting recovery kit…</span>
               </div>
               <div className="space-y-2">
-                <div className="h-3.5 w-2/3 rounded bg-[#E9E6DD] animate-pulse" />
-                <div className="h-3 w-full rounded bg-[#E9E6DD] animate-pulse" />
-                <div className="h-28 w-full rounded-[10px] bg-[#E9E6DD] animate-pulse" />
+                <div className="h-3.5 w-2/3 rounded bg-[var(--bg-well)] animate-pulse" />
+                <div className="h-3 w-full rounded bg-[var(--bg-well)] animate-pulse" />
+                <div className="h-28 w-full rounded-[10px] bg-[var(--bg-well)] animate-pulse" />
               </div>
             </div>
           )}
 
           {activeError && (
-            <div className="rounded-[12px] bg-[#FBF0EE] border border-[#EFCBC5] p-4 space-y-3">
-              <div className="flex items-start gap-2 text-[#B33A2A] text-[13px]">
+            <div className="rounded-[12px] bg-[var(--danger-bg)] border border-[var(--danger-border)] p-4 space-y-3">
+              <div className="flex items-start gap-2 text-[var(--danger)] text-[13px]">
                 <AlertCircle
                   className="h-4 w-4 mt-0.5 shrink-0"
                   strokeWidth={1.6}
                 />
                 <span>{activeError}</span>
               </div>
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.98 }}
                 onClick={() => {
                   setFetchError(null);
                   setRetryToken((t) => t + 1);
                 }}
-                className="h-8.5 px-3 rounded-[8px] bg-[#FDFCF9] border border-[#EFCBC5] text-[12.5px] font-medium text-[#B33A2A] hover:bg-[#F4F2EC] inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8.5 px-3 rounded-[8px] bg-[var(--bg-surface-elevated)] border border-[var(--danger-border)] text-[12.5px] font-medium text-[var(--danger)] hover:bg-[var(--bg-well)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} />
                 <span>Retry</span>
-              </button>
+              </motion.button>
             </div>
           )}
 
           {/* Tab 1: Email */}
           {kit && activeTab === "email" && (
             <div className="space-y-3">
-              <div className="editorial-card divide-y divide-[#D8D5CA]">
+              <div className="editorial-card divide-y divide-[var(--border-hairline)]">
                 <div className="px-3.5 py-2 flex items-baseline gap-2.5 text-[12.5px]">
-                  <span className="w-12 shrink-0 text-[#68756A]">To</span>
-                  <span className="text-[#16221B] truncate">
+                  <span className="w-12 shrink-0 text-[var(--ink-muted)]">
+                    To
+                  </span>
+                  <span className="text-[var(--ink-primary)] truncate">
                     {kit.recipientHint}
                   </span>
                 </div>
                 <div className="px-3.5 py-2 flex items-baseline gap-2.5 text-[12.5px]">
-                  <span className="w-12 shrink-0 text-[#68756A]">Subject</span>
-                  <span className="font-medium text-[#16221B] truncate">
+                  <span className="w-12 shrink-0 text-[var(--ink-muted)]">
+                    Subject
+                  </span>
+                  <span className="font-medium text-[var(--ink-primary)] truncate">
                     {kit.subject}
                   </span>
                 </div>
@@ -431,26 +475,24 @@ function RecoveryDrawerPanel({
                   }))
                 }
                 rows={11}
-                className="w-full editorial-card p-3.5 text-[13px] leading-[1.6] text-[#16221B] focus:outline-none focus:border-[#3A5A40] resize-y"
+                className="w-full editorial-card p-3.5 text-[13px] leading-[1.6] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--border-strong)] resize-y"
               />
 
               <div className="flex items-center gap-2">
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.98 }}
                   onClick={() =>
                     handleCopy(
                       `Subject: ${kit.subject}\n\n${emailBody}`,
                       "email"
                     )
                   }
-                  className="h-9.5 px-4 rounded-[9px] bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-9.5 px-4 rounded-[9px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   {copiedTarget === "email" ? (
                     <>
-                      <Check
-                        className="h-3.5 w-3.5 text-[#A3B18A]"
-                        strokeWidth={2}
-                      />
+                      <Check className="h-3.5 w-3.5" strokeWidth={2} />
                       <span>Copied</span>
                     </>
                   ) : (
@@ -459,14 +501,14 @@ function RecoveryDrawerPanel({
                       <span>Copy</span>
                     </>
                   )}
-                </button>
+                </motion.button>
 
                 <a
                   href={mailtoHref}
-                  className="h-9.5 px-4 rounded-[9px] bg-[#FDFCF9] border border-[#D8D5CA] hover:border-[#B8C0A8] hover:bg-[#E9E6DD] text-[#16221B] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+                  className="h-9.5 px-4 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-well)] text-[var(--ink-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
                 >
                   <ExternalLink
-                    className="h-3.5 w-3.5 text-[#3F4F45]"
+                    className="h-3.5 w-3.5 text-[var(--ink-secondary)]"
                     strokeWidth={1.6}
                   />
                   <span>Open Mail</span>
@@ -482,10 +524,10 @@ function RecoveryDrawerPanel({
                 <ol className="space-y-2.5">
                   {kit.upiRevocationSteps.map((step, index) => (
                     <li key={index} className="flex items-start gap-2.5">
-                      <span className="mt-0.5 h-5 w-5 shrink-0 rounded-[6px] bg-[#E9E6DD] border border-[#D8D5CA] tabular-nums text-[11px] font-semibold text-[#16221B] inline-flex items-center justify-center">
+                      <span className="mt-0.5 h-5 w-5 shrink-0 rounded-[6px] bg-[var(--bg-well)] border border-[var(--border-hairline)] tabular-nums text-[11px] font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center">
                         {index + 1}
                       </span>
-                      <span className="text-[13px] leading-snug text-[#3F4F45]">
+                      <span className="text-[13px] leading-snug text-[var(--ink-secondary)]">
                         {step}
                       </span>
                     </li>
@@ -493,17 +535,17 @@ function RecoveryDrawerPanel({
                 </ol>
               </div>
 
-              <div className="rounded-[12px] bg-[#FAF3E6] border border-[#EAD4B0] overflow-hidden">
+              <div className="rounded-[12px] bg-[var(--warn-bg)] border border-[var(--warn-border)] overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setEscalationOpen((prev) => !prev)}
                   className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
                 >
-                  <span className="text-[13px] font-semibold text-[#9E5D14]">
+                  <span className="text-[13px] font-semibold text-[var(--warn)]">
                     RBI / NCH Escalation
                   </span>
                   <ChevronDown
-                    className={`h-4 w-4 text-[#9E5D14] transition-transform ${
+                    className={`h-4 w-4 text-[var(--warn)] transition-transform ${
                       escalationOpen ? "rotate-180" : ""
                     }`}
                     strokeWidth={1.7}
@@ -512,15 +554,16 @@ function RecoveryDrawerPanel({
 
                 {escalationOpen && (
                   <div className="px-4 pb-4 space-y-2.5">
-                    <div className="rounded-[8px] bg-[#FDFCF9] border border-[#EAD4B0] p-3 text-[12.5px] leading-[1.55] text-[#16221B] whitespace-pre-wrap">
+                    <div className="rounded-[8px] bg-[var(--bg-surface-elevated)] border border-[var(--warn-border)] p-3 text-[12.5px] leading-[1.55] text-[var(--ink-primary)] whitespace-pre-wrap">
                       {kit.rbiOrNchEscalation}
                     </div>
-                    <button
+                    <motion.button
                       type="button"
+                      whileTap={{ scale: 0.98 }}
                       onClick={() =>
                         handleCopy(kit.rbiOrNchEscalation, "escalation")
                       }
-                      className="h-8 px-3 rounded-[7px] bg-[#FDFCF9] border border-[#EAD4B0] hover:bg-[#F4F2EC] text-[12px] font-medium text-[#9E5D14] inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-8 px-3 rounded-[7px] bg-[var(--bg-surface-elevated)] border border-[var(--warn-border)] hover:bg-[var(--bg-well)] text-[12px] font-medium text-[var(--warn)] inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       {copiedTarget === "escalation" ? (
                         <>
@@ -533,7 +576,7 @@ function RecoveryDrawerPanel({
                           <span>Copy</span>
                         </>
                       )}
-                    </button>
+                    </motion.button>
                   </div>
                 )}
               </div>
@@ -545,15 +588,16 @@ function RecoveryDrawerPanel({
             <div className="space-y-3">
               <div className="editorial-card p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-medium text-[#284B45]">
+                  <span className="text-[12px] font-medium text-[var(--prism)]">
                     Bulbul v4 · {langOption.nativeName}
                   </span>
 
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.98 }}
                     onClick={handleGenerateRehearsalAudio}
                     disabled={isGeneratingAudio}
-                    className="h-8.5 px-3 rounded-[8px] bg-[#16221B] hover:bg-[#22352B] disabled:opacity-60 text-[#F4F2EC] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8.5 px-3 rounded-[8px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] disabled:opacity-60 text-[var(--btn-primary-ink)] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     {isGeneratingAudio ? (
                       <>
@@ -579,11 +623,11 @@ function RecoveryDrawerPanel({
                         <span>Play Audio</span>
                       </>
                     )}
-                  </button>
+                  </motion.button>
                 </div>
 
                 {audioError && (
-                  <div className="rounded-[8px] bg-[#FBF0EE] border border-[#EFCBC5] px-3 py-1.5 text-[12px] text-[#B33A2A]">
+                  <div className="rounded-[8px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-3 py-1.5 text-[12px] text-[var(--danger)]">
                     {audioError}
                   </div>
                 )}
@@ -601,7 +645,7 @@ function RecoveryDrawerPanel({
                 )}
               </div>
 
-              <div className="editorial-card divide-y divide-[#D8D5CA]">
+              <div className="editorial-card divide-y divide-[var(--border-hairline)]">
                 {[
                   {
                     label: "Opening",
@@ -621,10 +665,10 @@ function RecoveryDrawerPanel({
                   },
                 ].map((item) => (
                   <div key={item.label} className="px-4 py-3">
-                    <div className="text-[11px] font-semibold text-[#68756A]">
+                    <div className="text-[11px] font-semibold text-[var(--ink-muted)]">
                       {item.label}
                     </div>
-                    <p className="mt-1 text-[13px] leading-relaxed text-[#16221B]">
+                    <p className="mt-1 text-[13px] leading-relaxed text-[var(--ink-primary)]">
                       {item.body}
                     </p>
                   </div>
@@ -635,21 +679,23 @@ function RecoveryDrawerPanel({
         </div>
 
         {/* Sticky Footer */}
-        <div className="bg-[#FDFCF9] border-t border-[#D8D5CA] px-4 sm:px-5 py-3 pb-safe flex items-center justify-end gap-2 shrink-0">
-          <button
+        <div className="bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] px-4 sm:px-5 py-3 pb-safe flex items-center justify-end gap-2 shrink-0">
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.98 }}
             onClick={onMarkDisputed}
             disabled={leak.status === "disputed"}
-            className="h-9 px-3.5 rounded-[9px] bg-[#FDFCF9] border border-[#D8D5CA] hover:border-[#B8C0A8] hover:bg-[#E9E6DD] disabled:opacity-50 text-[#16221B] text-[13px] font-medium transition-colors cursor-pointer"
+            className="h-9 px-3.5 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-well)] disabled:opacity-50 text-[var(--ink-primary)] text-[13px] font-medium transition-colors cursor-pointer"
           >
             Disputed
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.98 }}
             onClick={() => onMarkRecovered(recoveryAmount)}
             disabled={leak.status === "recovered"}
-            className="h-9 px-3.5 rounded-[9px] bg-[#3A5A40] hover:bg-[#344E41] disabled:opacity-60 text-[#FDFCF9] text-[13px] font-medium tabular-nums inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-9 px-3.5 rounded-[9px] bg-[var(--safe)] hover:opacity-90 disabled:opacity-60 text-[var(--btn-primary-ink)] text-[13px] font-medium tabular-nums inline-flex items-center gap-1.5 transition-opacity cursor-pointer"
           >
             <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} />
             <span>
@@ -657,9 +703,9 @@ function RecoveryDrawerPanel({
                 ? "Recovered"
                 : `Recovered (+${formatINR(recoveryAmount)})`}
             </span>
-          </button>
+          </motion.button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

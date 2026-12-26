@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
   Check,
@@ -66,6 +67,9 @@ const QUICK_SAMPLES: QuickFirewallSample[] = [
   },
 ];
 
+const SPRING_PILL = { type: "spring" as const, stiffness: 460, damping: 34 };
+const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 function formatSeconds(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
@@ -76,18 +80,21 @@ function getVerdictMeta(verdict: FirewallEvaluation["prism"]["verdict"]) {
   if (verdict === "hard_block") {
     return {
       label: "Skip It",
-      badgeClass: "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]",
+      badgeClass:
+        "bg-[var(--danger-bg)] text-[var(--danger)] border-[var(--danger-border)]",
     };
   }
   if (verdict === "approve") {
     return {
       label: "Okay to Buy",
-      badgeClass: "bg-[#EBF2EA] text-[#3A5A40] border-[#C5D7C2]",
+      badgeClass:
+        "bg-[var(--safe-bg)] text-[var(--safe)] border-[var(--safe-border)]",
     };
   }
   return {
     label: "48h Cooldown",
-    badgeClass: "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]",
+    badgeClass:
+      "bg-[var(--warn-bg)] text-[var(--warn)] border-[var(--warn-border)]",
   };
 }
 
@@ -418,7 +425,9 @@ export default function FirewallPage() {
   const handleSaveReality = (e: React.FormEvent) => {
     e.preventDefault();
     updateProfile({
-      monthlyIncomeInr: Math.round(Math.max(10000, Number(draftIncome) || 75000)),
+      monthlyIncomeInr: Math.round(
+        Math.max(10000, Number(draftIncome) || 75000)
+      ),
       monthlyWorkHours: Math.round(
         Math.max(40, Math.min(350, Number(draftHours) || 176))
       ),
@@ -467,25 +476,40 @@ export default function FirewallPage() {
   return (
     <AppShell title="Firewall">
       <div className="space-y-5">
-        {/* 1. Persona Switcher — 3 Crisp Horizontal Pills */}
-        <section aria-label="Persona" className="flex flex-wrap gap-2">
-          {FIREWALL_PERSONAS.map((persona) => {
-            const active = selectedPersona === persona.id;
-            return (
-              <button
-                key={persona.id}
-                type="button"
-                onClick={() => setSelectedPersona(persona.id)}
-                className={`min-h-[38px] px-4 rounded-full text-[13px] font-medium border transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[#16221B] text-[#F4F2EC] border-[#16221B]"
-                    : "bg-[#FDFCF9] text-[#3F4F45] border-[#D8D5CA] hover:border-[#344E41] hover:text-[#16221B]"
-                }`}
-              >
-                {persona.name}
-              </button>
-            );
-          })}
+        {/* 1. Persona Switcher — 3 Crisp Horizontal Tabs with Gliding Pill */}
+        <section aria-label="Persona">
+          <div
+            role="tablist"
+            aria-label="Firewall persona"
+            className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[var(--bg-well)] border border-[var(--border-hairline)]"
+          >
+            {FIREWALL_PERSONAS.map((persona) => {
+              const active = selectedPersona === persona.id;
+              return (
+                <button
+                  key={persona.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedPersona(persona.id)}
+                  className={`relative min-h-[36px] px-4 rounded-full text-[13px] font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "text-[var(--btn-primary-ink)] font-semibold"
+                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="firewall-persona-pill"
+                      transition={SPRING_PILL}
+                      className="absolute inset-0 rounded-full bg-[var(--btn-primary-bg)]"
+                    />
+                  )}
+                  <span className="relative z-10">{persona.name}</span>
+                </button>
+              );
+            })}
+          </div>
         </section>
 
         {/* 2. Compact Dark Voice Hero */}
@@ -498,13 +522,13 @@ export default function FirewallPage() {
               onChange={(e) =>
                 setLangOverride(e.target.value as IndianLanguageCode)
               }
-              className="h-8 px-2.5 rounded-[8px] bg-[#16221B]/80 border border-[#344E41] text-[12px] text-[#DAD7CD] focus:outline-none focus:border-[#A3B18A]"
+              className="h-8 px-2.5 rounded-[8px] bg-black/25 border border-[var(--hero-border)] text-[12px] text-[var(--hero-ink)] focus:outline-none focus:border-[var(--hero-muted)]"
             >
               {SUPPORTED_LANGUAGES.map((lang) => (
                 <option
                   key={lang.code}
                   value={lang.code}
-                  className="bg-[#16221B] text-[#F4F2EC]"
+                  className="bg-[var(--forest-obsidian)] text-[var(--hero-ink)]"
                 >
                   {lang.nativeName}
                 </option>
@@ -514,88 +538,120 @@ export default function FirewallPage() {
             <button
               type="button"
               onClick={handleToggleEditReality}
-              className="h-8 px-2.5 rounded-[8px] bg-[#16221B]/70 border border-[#344E41] hover:border-[#588157] text-[12px] text-[#DAD7CD] tabular-nums inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-8 px-2.5 rounded-[8px] bg-black/25 border border-[var(--hero-border)] hover:border-[var(--hero-muted)] text-[12px] text-[var(--hero-ink)] tabular-nums inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <span>Income {formatINRCompact(profile.monthlyIncomeInr)}</span>
-              <span className="text-[#588157]">·</span>
-              <span className="text-[#A3B18A]">
+              <span className="text-[var(--hero-muted)]">·</span>
+              <span className="text-[var(--hero-muted)]">
                 {editingReality ? "Close" : "Edit"}
               </span>
             </button>
           </div>
 
           {/* Inline Compact Income Editor */}
-          {editingReality && (
-            <form
-              onSubmit={handleSaveReality}
-              className="rounded-[10px] bg-[#16221B]/80 border border-[#344E41] p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end"
-            >
-              <div>
-                <label className="block text-[11px] text-[#A3B18A] mb-1">
-                  Income (₹/mo)
-                </label>
-                <input
-                  type="number"
-                  min={10000}
-                  step={1000}
-                  value={draftIncome}
-                  onChange={(e) => setDraftIncome(e.target.value)}
-                  className="w-full h-9 px-2.5 rounded-[7px] bg-[#22352B] border border-[#344E41] text-[13px] tabular-nums text-[#F4F2EC] focus:outline-none focus:border-[#A3B18A]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-[#A3B18A] mb-1">
-                  Hours / mo
-                </label>
-                <input
-                  type="number"
-                  min={40}
-                  max={350}
-                  value={draftHours}
-                  onChange={(e) => setDraftHours(e.target.value)}
-                  className="w-full h-9 px-2.5 rounded-[7px] bg-[#22352B] border border-[#344E41] text-[13px] tabular-nums text-[#F4F2EC] focus:outline-none focus:border-[#A3B18A]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-[#A3B18A] mb-1">
-                  Goal
-                </label>
-                <input
-                  type="text"
-                  value={draftGoalName}
-                  onChange={(e) => setDraftGoalName(e.target.value)}
-                  className="w-full h-9 px-2.5 rounded-[7px] bg-[#22352B] border border-[#344E41] text-[13px] text-[#F4F2EC] focus:outline-none focus:border-[#A3B18A]"
-                />
-              </div>
-              <button
-                type="submit"
-                className="h-9 px-3 rounded-[7px] bg-[#A3B18A] hover:bg-[#B8C5A2] text-[#16221B] text-[12.5px] font-semibold cursor-pointer"
+          <AnimatePresence>
+            {editingReality && (
+              <motion.form
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18 }}
+                onSubmit={handleSaveReality}
+                className="rounded-[10px] bg-black/25 border border-[var(--hero-border)] p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end"
               >
-                Save
-              </button>
-            </form>
-          )}
+                <div>
+                  <label className="block text-[11px] text-[var(--hero-muted)] mb-1">
+                    Income (₹/mo)
+                  </label>
+                  <input
+                    type="number"
+                    min={10000}
+                    step={1000}
+                    value={draftIncome}
+                    onChange={(e) => setDraftIncome(e.target.value)}
+                    className="w-full h-9 px-2.5 rounded-[7px] bg-black/30 border border-[var(--hero-border)] text-[13px] tabular-nums text-[var(--hero-ink)] focus:outline-none focus:border-[var(--hero-muted)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[var(--hero-muted)] mb-1">
+                    Hours / mo
+                  </label>
+                  <input
+                    type="number"
+                    min={40}
+                    max={350}
+                    value={draftHours}
+                    onChange={(e) => setDraftHours(e.target.value)}
+                    className="w-full h-9 px-2.5 rounded-[7px] bg-black/30 border border-[var(--hero-border)] text-[13px] tabular-nums text-[var(--hero-ink)] focus:outline-none focus:border-[var(--hero-muted)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[var(--hero-muted)] mb-1">
+                    Goal
+                  </label>
+                  <input
+                    type="text"
+                    value={draftGoalName}
+                    onChange={(e) => setDraftGoalName(e.target.value)}
+                    className="w-full h-9 px-2.5 rounded-[7px] bg-black/30 border border-[var(--hero-border)] text-[13px] text-[var(--hero-ink)] focus:outline-none focus:border-[var(--hero-muted)]"
+                  />
+                </div>
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.96 }}
+                  className="h-9 px-3 rounded-[7px] bg-[var(--forest-sage)] hover:bg-[var(--hero-ink)] text-[var(--forest-obsidian)] text-[12.5px] font-semibold cursor-pointer transition-colors"
+                >
+                  Save
+                </motion.button>
+              </motion.form>
+            )}
+          </AnimatePresence>
 
-          {/* Centered Big Clean Mic Button */}
+          {/* Centered Big Clean Mic Orb */}
           <div className="flex flex-col items-center py-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={isRecording ? stopRecording : () => void startRecording()}
-              aria-label={isRecording ? "Stop listening" : "Tap to speak"}
-              className={`h-16 w-16 rounded-full flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 ${
-                isRecording
-                  ? "bg-[#B33A2A] text-[#F4F2EC] ring-8 ring-[#B33A2A]/30 animate-pulse"
-                  : "bg-[#588157] hover:bg-[#6A9369] text-[#F4F2EC] ring-8 ring-[#A3B18A]/20"
-              }`}
-            >
-              {isRecording ? (
-                <Square className="h-5 w-5 fill-current" strokeWidth={1.8} />
-              ) : (
-                <Mic className="h-6 w-6" strokeWidth={1.8} />
-              )}
-            </button>
-            <span className="mt-3 text-[13px] font-medium text-[#DAD7CD] tabular-nums">
+            <div className="relative flex items-center justify-center">
+              <AnimatePresence>
+                {isRecording && (
+                  <motion.span
+                    aria-hidden="true"
+                    initial={{ scale: 0.9, opacity: 0.65 }}
+                    animate={{
+                      scale: [1, 1.44, 1],
+                      opacity: [0.6, 0, 0.6],
+                    }}
+                    exit={{ scale: 0.9, opacity: 0 }}
+                    transition={{
+                      duration: 1.5,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
+                    className="absolute inset-0 rounded-full bg-[#C94B3A] pointer-events-none"
+                  />
+                )}
+              </AnimatePresence>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                disabled={loading}
+                onClick={
+                  isRecording ? stopRecording : () => void startRecording()
+                }
+                aria-label={isRecording ? "Stop listening" : "Tap to speak"}
+                className={`relative z-10 h-16 w-16 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+                  isRecording
+                    ? "bg-[#C94B3A] text-[var(--hero-ink)] ring-8 ring-[#C94B3A]/25"
+                    : "bg-[var(--forest-moss)] hover:bg-[var(--forest-deep)] text-[var(--hero-ink)] ring-8 ring-[var(--forest-sage)]/20"
+                }`}
+              >
+                {isRecording ? (
+                  <Square className="h-5 w-5 fill-current" strokeWidth={1.8} />
+                ) : (
+                  <Mic className="h-6 w-6" strokeWidth={1.8} />
+                )}
+              </motion.button>
+            </div>
+            <span className="mt-3 text-[13px] font-medium text-[var(--hero-ink)]/90 tabular-nums">
               {isRecording
                 ? `Listening... ${formatSeconds(recordSeconds)}`
                 : "Tap to speak"}
@@ -615,38 +671,40 @@ export default function FirewallPage() {
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
               placeholder="₹7,500 jacket on 50% off..."
-              className="flex-1 min-w-0 h-11 px-3.5 rounded-[10px] bg-[#16221B]/85 border border-[#344E41] focus:border-[#A3B18A] text-[13.5px] text-[#F4F2EC] placeholder:text-[#A3B18A]/60 focus:outline-none"
+              className="flex-1 min-w-0 h-11 px-3.5 rounded-[10px] bg-black/25 border border-[var(--hero-border)] focus:border-[var(--hero-muted)] text-[13.5px] text-[var(--hero-ink)] placeholder:text-[var(--hero-muted)]/65 focus:outline-none"
             />
-            <button
+            <motion.button
               type="submit"
+              whileTap={{ scale: 0.96 }}
               disabled={loading || !queryText.trim()}
-              className="h-11 px-4 sm:px-5 rounded-[10px] bg-[#DAD7CD] hover:bg-[#EAE7DF] disabled:opacity-50 text-[#16221B] text-[13.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              className="h-11 px-4 sm:px-5 rounded-[10px] bg-[var(--hero-ink)] hover:bg-[var(--forest-parchment)] disabled:opacity-50 text-[var(--forest-obsidian)] text-[13.5px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
               ) : (
                 <span>Check</span>
               )}
-            </button>
+            </motion.button>
           </form>
 
           {/* 4 Tiny 1-Line Sample Chips */}
           <div className="flex flex-wrap gap-1.5">
             {QUICK_SAMPLES.map((sample) => (
-              <button
+              <motion.button
                 key={sample.id}
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 disabled={loading}
                 onClick={() => handleSampleClick(sample)}
-                className="h-8 px-3 rounded-full bg-[#16221B]/75 border border-[#344E41] hover:border-[#A3B18A] text-[12px] text-[#DAD7CD] hover:text-[#F4F2EC] transition-colors cursor-pointer disabled:opacity-50"
+                className="h-8 px-3 rounded-full bg-black/25 border border-[var(--hero-border)] hover:border-[var(--hero-muted)] text-[12px] text-[var(--hero-ink)]/85 hover:text-[var(--hero-ink)] transition-colors cursor-pointer disabled:opacity-50"
               >
                 {sample.label}
-              </button>
+              </motion.button>
             ))}
           </div>
 
           {(micError || errorMsg) && (
-            <div className="rounded-[9px] bg-[#B33A2A]/25 border border-[#EFCBC5]/40 px-3 py-2 text-[12.5px] text-[#FBF0EE] flex items-center justify-between gap-2">
+            <div className="rounded-[9px] bg-[var(--danger)]/20 border border-[var(--danger)]/40 px-3 py-2 text-[12.5px] text-[var(--hero-ink)] flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 min-w-0">
                 <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.7} />
                 <span className="truncate">{micError || errorMsg}</span>
@@ -667,206 +725,236 @@ export default function FirewallPage() {
         </section>
 
         {/* Loading Bar */}
-        {loading && (
-          <div className="editorial-card px-4 py-3.5 flex items-center gap-2.5 text-[13px] font-medium text-[#284B45] border-[#BFD7D2]">
-            <Loader2 className="h-4 w-4 animate-spin shrink-0" strokeWidth={2} />
-            <span>Checking spend...</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {loading && (
+            <motion.div
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18 }}
+              className="editorial-card px-4 py-3.5 flex items-center gap-2.5 text-[13px] font-medium text-[var(--prism)] border-[var(--prism-border)]"
+            >
+              <Loader2 className="h-4 w-4 animate-spin shrink-0" strokeWidth={2} />
+              <span>Checking spend...</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* 3. Verdict Card */}
-        {activeEval && verdictMeta && !loading && (
-          <section className="editorial-card p-4 sm:p-5 space-y-4">
-            {/* Top Row: Verdict Pill + Item & Hero Amount */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1.5 min-w-0">
-                <span
-                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[12px] font-semibold ${verdictMeta.badgeClass}`}
-                >
-                  {verdictMeta.label}
-                </span>
-                <h2 className="text-[16px] font-semibold text-[#16221B] truncate">
-                  {activeEval.itemName}
-                </h2>
-              </div>
-              <div className="font-display tabular-nums text-[26px] sm:text-[30px] font-semibold tracking-[-0.02em] text-[#16221B] leading-none shrink-0">
-                {formatINR(activeEval.estimatedPriceInr)}
-              </div>
-            </div>
-
-            {/* 3 Crisp Inline Numbers */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] tabular-nums text-[#3F4F45] py-2.5 border-y border-[#D8D5CA]">
-              <span className="font-semibold text-[#16221B]">
-                {activeEval.workHoursCost.toFixed(1)}h work
-              </span>
-              <span className="text-[#B8C0A8]">·</span>
-              <span className="font-semibold text-[#9E5D14]">
-                +{activeEval.goalDelayDays}d goal
-              </span>
-              <span className="text-[#B8C0A8]">·</span>
-              <span className="font-semibold text-[#B33A2A]">
-                {formatINRCompact(activeEval.tenYearSipValueInr)} SIP
-              </span>
-            </div>
-
-            {/* 2 Compact Slim Probability Bars */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[12px]">
-                  <span className="text-[#3F4F45]">Regret</span>
-                  <span className="tabular-nums font-semibold text-[#16221B]">
-                    {regretPct}%
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-[#E9E6DD] overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${
-                      regretPct >= 70
-                        ? "bg-[#B33A2A]"
-                        : regretPct >= 45
-                          ? "bg-[#9E5D14]"
-                          : "bg-[#3A5A40]"
-                    }`}
-                    style={{ width: `${Math.max(4, regretPct)}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[12px]">
-                  <span className="text-[#3F4F45]">FOMO</span>
-                  <span className="tabular-nums font-semibold text-[#16221B]">
-                    {fomoPct}%
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-[#E9E6DD] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#284B45]"
-                    style={{ width: `${Math.max(4, fomoPct)}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Persona Reply + Play Voice */}
-            <div className="rounded-[12px] bg-[#F4F2EC] border border-[#D8D5CA] p-3.5 space-y-3">
-              <p className="text-[14.5px] leading-relaxed text-[#16221B]">
-                {activeEval.personaResponseNative}
-              </p>
-              {activeEval.personaResponseEnglish &&
-                activeEval.personaResponseEnglish.trim() !==
-                  activeEval.personaResponseNative.trim() && (
-                  <p className="text-[12.5px] leading-relaxed text-[#68756A]">
-                    {activeEval.personaResponseEnglish}
-                  </p>
-                )}
-
-              <audio
-                ref={audioRef}
-                preload="metadata"
-                onTimeUpdate={(e) =>
-                  setAudioCurrent(e.currentTarget.currentTime)
-                }
-                onLoadedMetadata={(e) =>
-                  setAudioDuration(e.currentTarget.duration || 0)
-                }
-                onEnded={() => setIsPlaying(false)}
-                onPause={() => setIsPlaying(false)}
-                onPlay={() => setIsPlaying(true)}
-                className="hidden"
-              />
-
-              {activeEval.audioDataUrl && (
-                <div className="flex items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={toggleAudioPlayback}
-                    className="min-h-[36px] px-3.5 rounded-full bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+        <AnimatePresence mode="wait">
+          {activeEval && verdictMeta && !loading && (
+            <motion.section
+              key={activeEval.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
+              className="editorial-card p-4 sm:p-5 space-y-4"
+            >
+              {/* Top Row: Verdict Pill + Item & Hero Amount */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1.5 min-w-0">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[12px] font-semibold ${verdictMeta.badgeClass}`}
                   >
-                    {isPlaying ? (
-                      <>
-                        <Pause className="h-3.5 w-3.5" strokeWidth={2} />
-                        <span>Pause</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-3.5 w-3.5" strokeWidth={2} />
-                        <span>Play Voice</span>
-                      </>
-                    )}
-                  </button>
+                    {verdictMeta.label}
+                  </span>
+                  <h2 className="text-[16px] font-semibold text-[var(--ink-primary)] truncate">
+                    {activeEval.itemName}
+                  </h2>
+                </div>
+                <div className="font-display tabular-nums text-[26px] sm:text-[30px] font-semibold tracking-[-0.02em] text-[var(--ink-primary)] leading-none shrink-0">
+                  {formatINR(activeEval.estimatedPriceInr)}
+                </div>
+              </div>
 
-                  <div className="flex-1 h-1.5 rounded-full bg-[#D8D5CA] overflow-hidden">
-                    <div
-                      className="h-full bg-[#3A5A40] rounded-full transition-all"
-                      style={{ width: `${audioProgressPct}%` }}
+              {/* 3 Crisp Inline Numbers */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] tabular-nums text-[var(--ink-secondary)] py-2.5 border-y border-[var(--border-hairline)]">
+                <span className="font-semibold text-[var(--ink-primary)]">
+                  {activeEval.workHoursCost.toFixed(1)}h work
+                </span>
+                <span className="text-[var(--border-strong)]">·</span>
+                <span className="font-semibold text-[var(--warn)]">
+                  +{activeEval.goalDelayDays}d goal
+                </span>
+                <span className="text-[var(--border-strong)]">·</span>
+                <span className="font-semibold text-[var(--danger)]">
+                  {formatINRCompact(activeEval.tenYearSipValueInr)} SIP
+                </span>
+              </div>
+
+              {/* 2 Compact Slim Sarvam Prism Probability Bars */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="text-[var(--ink-secondary)]">Regret</span>
+                    <span className="tabular-nums font-semibold text-[var(--ink-primary)]">
+                      {regretPct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[var(--bg-well)] overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.max(4, regretPct)}%` }}
+                      transition={{ duration: 0.55, ease: EASE_OUT_EXPO }}
+                      className={`h-full rounded-full ${
+                        regretPct >= 70
+                          ? "bg-[var(--danger)]"
+                          : regretPct >= 45
+                            ? "bg-[var(--warn)]"
+                            : "bg-[var(--safe)]"
+                      }`}
                     />
                   </div>
-
-                  <span className="text-[11px] text-[#68756A] shrink-0">
-                    Bulbul v4
-                  </span>
                 </div>
-              )}
-            </div>
 
-            {/* 1 Clear Primary Button */}
-            <button
-              type="button"
-              onClick={handleParkInCooldown}
-              disabled={isAlreadyParked}
-              className={`w-full min-h-[44px] rounded-[10px] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                isAlreadyParked
-                  ? "bg-[#EBF2EA] text-[#3A5A40] border border-[#C5D7C2] cursor-default"
-                  : "bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC]"
-              }`}
-            >
-              {isAlreadyParked ? (
-                <>
-                  <Check className="h-4 w-4" strokeWidth={2} />
-                  <span>Held for 48h</span>
-                </>
-              ) : (
-                <>
-                  <Clock className="h-4 w-4 text-[#A3B18A]" strokeWidth={1.8} />
-                  <span>Hold for 48h</span>
-                </>
-              )}
-            </button>
-          </section>
-        )}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className="text-[var(--ink-secondary)]">FOMO</span>
+                    <span className="tabular-nums font-semibold text-[var(--ink-primary)]">
+                      {fomoPct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[var(--bg-well)] overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.max(4, fomoPct)}%` }}
+                      transition={{
+                        duration: 0.55,
+                        delay: 0.08,
+                        ease: EASE_OUT_EXPO,
+                      }}
+                      className="h-full rounded-full bg-[var(--prism)]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Persona Reply + Play Voice */}
+              <div className="rounded-[12px] bg-[var(--bg-well)]/70 border border-[var(--border-hairline)] p-3.5 space-y-3">
+                <p className="text-[14.5px] leading-relaxed text-[var(--ink-primary)]">
+                  {activeEval.personaResponseNative}
+                </p>
+                {activeEval.personaResponseEnglish &&
+                  activeEval.personaResponseEnglish.trim() !==
+                    activeEval.personaResponseNative.trim() && (
+                    <p className="text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
+                      {activeEval.personaResponseEnglish}
+                    </p>
+                  )}
+
+                <audio
+                  ref={audioRef}
+                  preload="metadata"
+                  onTimeUpdate={(e) =>
+                    setAudioCurrent(e.currentTarget.currentTime)
+                  }
+                  onLoadedMetadata={(e) =>
+                    setAudioDuration(e.currentTarget.duration || 0)
+                  }
+                  onEnded={() => setIsPlaying(false)}
+                  onPause={() => setIsPlaying(false)}
+                  onPlay={() => setIsPlaying(true)}
+                  className="hidden"
+                />
+
+                {activeEval.audioDataUrl && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      onClick={toggleAudioPlayback}
+                      className="min-h-[36px] px-3.5 rounded-full bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                    >
+                      {isPlaying ? (
+                        <>
+                          <Pause className="h-3.5 w-3.5" strokeWidth={2} />
+                          <span>Pause</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3.5 w-3.5" strokeWidth={2} />
+                          <span>Play Voice</span>
+                        </>
+                      )}
+                    </motion.button>
+
+                    <div className="flex-1 h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden">
+                      <div
+                        className="h-full bg-[var(--safe)] rounded-full transition-all"
+                        style={{ width: `${audioProgressPct}%` }}
+                      />
+                    </div>
+
+                    <span className="text-[11px] text-[var(--ink-muted)] shrink-0">
+                      Bulbul v4
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* 1 Clear Primary Button */}
+              <motion.button
+                type="button"
+                whileTap={isAlreadyParked ? undefined : { scale: 0.98 }}
+                onClick={handleParkInCooldown}
+                disabled={isAlreadyParked}
+                className={`w-full min-h-[44px] rounded-[10px] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                  isAlreadyParked
+                    ? "bg-[var(--safe-bg)] text-[var(--safe)] border border-[var(--safe-border)] cursor-default"
+                    : "bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)]"
+                }`}
+              >
+                {isAlreadyParked ? (
+                  <>
+                    <Check className="h-4 w-4" strokeWidth={2} />
+                    <span>Held for 48h</span>
+                  </>
+                ) : (
+                  <>
+                    <Clock
+                      className="h-4 w-4 opacity-80"
+                      strokeWidth={1.8}
+                    />
+                    <span>Hold for 48h</span>
+                  </>
+                )}
+              </motion.button>
+            </motion.section>
+          )}
+        </AnimatePresence>
 
         {/* 4. Cooldown Vault — Tight Single-Row Items */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[13px] uppercase tracking-[0.08em] font-semibold text-[#68756A]">
+            <h2 className="text-[13px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
               Cooldown Vault
             </h2>
-            <span className="text-[12px] tabular-nums text-[#68756A]">
+            <span className="text-[12px] tabular-nums text-[var(--ink-muted)]">
               {sortedCooldowns.length}
             </span>
           </div>
 
           {sortedCooldowns.length === 0 ? (
-            <div className="editorial-card px-4 py-6 text-center text-[13px] text-[#68756A]">
+            <div className="editorial-card px-4 py-6 text-center text-[13px] text-[var(--ink-muted)]">
               No items in cooldown yet.
             </div>
           ) : (
-            <ul className="editorial-card divide-y divide-[#D8D5CA]">
+            <ul className="editorial-card divide-y divide-[var(--border-hairline)]">
               {sortedCooldowns.map((item) => (
                 <li
                   key={item.id}
                   className="px-4 py-3 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[13.5px] font-medium text-[#16221B] truncate">
+                    <span className="text-[13.5px] font-medium text-[var(--ink-primary)] truncate">
                       {item.itemName}
                     </span>
-                    <span className="text-[13px] tabular-nums font-semibold text-[#3F4F45] shrink-0">
+                    <span className="text-[13px] tabular-nums font-semibold text-[var(--ink-secondary)] shrink-0">
                       {formatINR(item.priceInr)}
                     </span>
                     {item.status === "cooling" && (
-                      <span className="hidden sm:inline text-[11.5px] tabular-nums text-[#9E5D14] shrink-0">
+                      <span className="hidden sm:inline text-[11.5px] tabular-nums text-[var(--warn)] shrink-0">
                         {formatRemainingCooldown(item.unlocksAt, nowMs)}
                       </span>
                     )}
@@ -874,27 +962,29 @@ export default function FirewallPage() {
 
                   {item.status === "cooling" ? (
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => resolveCooldown(item.id, "rescued")}
-                        className="min-h-[32px] px-2.5 rounded-[7px] bg-[#3A5A40] hover:bg-[#344E41] text-[#F4F2EC] text-[12px] font-medium cursor-pointer"
+                        className="min-h-[32px] px-2.5 rounded-[7px] bg-[var(--safe-bg)] hover:border-[var(--safe)] border border-[var(--safe-border)] text-[var(--safe)] text-[12px] font-semibold transition-colors cursor-pointer"
                       >
                         Rescued
-                      </button>
-                      <button
+                      </motion.button>
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.95 }}
                         onClick={() => resolveCooldown(item.id, "bought")}
-                        className="min-h-[32px] px-2.5 rounded-[7px] bg-[#FDFCF9] border border-[#D8D5CA] hover:border-[#B8C0A8] text-[#3F4F45] text-[12px] font-medium cursor-pointer"
+                        className="min-h-[32px] px-2.5 rounded-[7px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[var(--ink-secondary)] text-[12px] font-medium transition-colors cursor-pointer"
                       >
                         Bought
-                      </button>
+                      </motion.button>
                     </div>
                   ) : item.status === "rescued" ? (
-                    <span className="px-2 py-0.5 rounded-[6px] bg-[#EBF2EA] border border-[#C5D7C2] text-[#3A5A40] text-[11.5px] font-semibold shrink-0">
+                    <span className="px-2 py-0.5 rounded-[6px] bg-[var(--safe-bg)] border border-[var(--safe-border)] text-[var(--safe)] text-[11.5px] font-semibold shrink-0">
                       Rescued
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-[6px] bg-[#E9E6DD] border border-[#D8D5CA] text-[#68756A] text-[11.5px] font-medium shrink-0">
+                    <span className="px-2 py-0.5 rounded-[6px] bg-[var(--bg-well)] border border-[var(--border-hairline)] text-[var(--ink-muted)] text-[11.5px] font-medium shrink-0">
                       Bought
                     </span>
                   )}

@@ -10,6 +10,7 @@ import {
   ScanLine,
   ShieldAlert,
 } from "lucide-react";
+import { motion } from "motion/react";
 import { AppShell } from "@/components/AppShell";
 import { useChupkeSe } from "@/lib/store";
 import { getUiText } from "@/lib/i18n";
@@ -29,11 +30,11 @@ type QueueFilter = "open" | "disputed" | "recovered";
 function getCategoryBadgeClasses(tone: "danger" | "warn" | "prism"): string {
   switch (tone) {
     case "danger":
-      return "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]";
+      return "bg-[var(--danger-bg)] text-[var(--danger)] border-[var(--danger-border)]";
     case "warn":
-      return "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]";
+      return "bg-[var(--warn-bg)] text-[var(--warn)] border-[var(--warn-border)]";
     case "prism":
-      return "bg-[#E7F0EE] text-[#284B45] border-[#BFD7D2]";
+      return "bg-[var(--prism-bg)] text-[var(--prism)] border-[var(--prism-border)]";
   }
 }
 
@@ -125,19 +126,19 @@ export default function OverviewPage() {
         id: "autopay",
         label: "AutoPay",
         pct: Math.round((autopay / total) * 100),
-        color: "#B33A2A",
+        color: "var(--danger)",
       },
       {
         id: "overcharges",
         label: "Overcharges",
         pct: Math.round((overcharges / total) * 100),
-        color: "#9E5D14",
+        color: "var(--warn)",
       },
       {
         id: "cards",
         label: "Card Fees",
         pct: Math.round((cardFees / total) * 100),
-        color: "#3A5A40",
+        color: "var(--safe)",
       },
     ];
   }, [leaks]);
@@ -202,54 +203,61 @@ export default function OverviewPage() {
       {/* Primary Dark Forest Hero Card */}
       <section aria-label="Monthly Leaks">
         <div className="forest-dark-card p-5 sm:p-6">
-          <div className="text-[12px] font-medium text-[#A3B18A]">
+          <div className="text-[12px] font-medium text-[var(--hero-muted)]">
             {isEn ? "Monthly Leaks" : getUiText(language, "kpiMonthlyLeaks")}
           </div>
 
           <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="font-display tabular-nums text-[38px] sm:text-[46px] font-semibold tracking-[-0.03em] text-[#F4F2EC] leading-none">
+            <span className="font-display tabular-nums text-[38px] sm:text-[46px] font-semibold tracking-[-0.03em] text-[var(--hero-ink)] leading-none">
               {formatINR(totalMonthlyLeaksInr)}
             </span>
-            <span className="text-[15px] font-medium text-[#A3B18A]">/mo</span>
+            <span className="text-[15px] font-medium text-[var(--hero-muted)]">
+              /mo
+            </span>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-[#22352B] border border-[#344E41] px-3 py-1 text-[12px] text-[#DAD7CD] tabular-nums">
-              10-yr SIP:{" "}
-              <span className="ml-1 font-semibold text-[#F2B5AA]">
+            <span className="inline-flex items-center rounded-full bg-black/20 border border-[var(--hero-border)] px-3 py-1 text-[12px] text-[var(--hero-ink)] tabular-nums">
+              10-yr SIP:
+              <span className="ml-1 font-semibold text-[#E88270]">
                 {formatINRCompact(tenYearSipLostInr)}
               </span>
             </span>
-            <span className="inline-flex items-center rounded-full bg-[#3A5A40]/45 border border-[#588157]/70 px-3 py-1 text-[12px] text-[#DAD7CD] tabular-nums">
-              Rescued:{" "}
-              <span className="ml-1 font-semibold text-[#F4F2EC]">
+            <span className="inline-flex items-center rounded-full bg-white/10 border border-[var(--hero-border)] px-3 py-1 text-[12px] text-[var(--hero-ink)] tabular-nums">
+              Rescued:
+              <span className="ml-1 font-semibold text-[var(--hero-muted)]">
                 {formatINR(totalMoneyRescuedInr)}
               </span>
             </span>
           </div>
 
           <div className="mt-5 flex items-center gap-2.5">
-            <Link
-              href="/xray"
-              className="h-9.5 px-4 rounded-[10px] bg-[#DAD7CD] hover:bg-[#EAE7DF] text-[#16221B] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
-            >
-              <ScanLine className="h-3.5 w-3.5" strokeWidth={1.8} />
-              <span>
-                {isEn ? "Scan Bill" : getUiText(language, "ctaScanShort")}
-              </span>
-            </Link>
-            <Link
-              href="/firewall"
-              className="h-9.5 px-4 rounded-[10px] bg-[#22352B] hover:bg-[#344E41] border border-[#3A5A40] text-[#F4F2EC] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
-            >
-              <ShieldAlert
-                className="h-3.5 w-3.5 text-[#A3B18A]"
-                strokeWidth={1.7}
-              />
-              <span>
-                {isEn ? "Check Spend" : getUiText(language, "navFirewall")}
-              </span>
-            </Link>
+            <motion.div whileTap={{ scale: 0.98 }}>
+              <Link
+                href="/xray"
+                className="h-9.5 px-4 rounded-[10px] bg-[var(--forest-parchment)] hover:bg-[var(--hero-ink)] text-[var(--forest-obsidian)] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <ScanLine className="h-3.5 w-3.5" strokeWidth={1.8} />
+                <span>
+                  {isEn ? "Scan Bill" : getUiText(language, "ctaScanShort")}
+                </span>
+              </Link>
+            </motion.div>
+
+            <motion.div whileTap={{ scale: 0.98 }}>
+              <Link
+                href="/firewall"
+                className="h-9.5 px-4 rounded-[10px] bg-white/10 hover:bg-white/15 border border-[var(--hero-border)] text-[var(--hero-ink)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+              >
+                <ShieldAlert
+                  className="h-3.5 w-3.5 text-[var(--hero-muted)]"
+                  strokeWidth={1.7}
+                />
+                <span>
+                  {isEn ? "Check Spend" : getUiText(language, "navFirewall")}
+                </span>
+              </Link>
+            </motion.div>
           </div>
         </div>
       </section>
@@ -258,18 +266,19 @@ export default function OverviewPage() {
       <section className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Active Leaks List */}
         <div className="lg:col-span-8 editorial-card overflow-hidden">
-          <div className="px-4 sm:px-5 py-3.5 border-b border-[#D8D5CA] flex flex-wrap items-center justify-between gap-2.5">
-            <h2 className="text-[15px] font-semibold text-[#16221B]">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
+            <h2 className="text-[15px] font-semibold text-[var(--ink-primary)]">
               {isEn ? "Leaks" : getUiText(language, "leakQueueTitle")}
             </h2>
 
             <div className="flex items-center gap-2 flex-wrap">
               {!isEn && (
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.98 }}
                   onClick={handleTranslateLeaks}
                   disabled={isTranslating}
-                  className="h-8 px-2.5 rounded-[8px] bg-[#E7F0EE] hover:bg-[#D9E8E4] border border-[#BFD7D2] disabled:opacity-60 text-[#284B45] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-8 px-2.5 rounded-full bg-[var(--prism-bg)] hover:opacity-90 border border-[var(--prism-border)] disabled:opacity-60 text-[var(--prism)] text-[12px] font-medium inline-flex items-center gap-1.5 transition-opacity cursor-pointer"
                 >
                   {isTranslating ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -287,13 +296,13 @@ export default function OverviewPage() {
                           : activeLang.nativeName
                         : "Translate"}
                   </span>
-                </button>
+                </motion.button>
               )}
 
               <div
                 role="tablist"
                 aria-label="Filter leaks"
-                className="inline-flex items-center rounded-[9px] bg-[#E9E6DD] p-0.5 border border-[#D8D5CA]"
+                className="inline-flex items-center rounded-full bg-[var(--bg-well)] p-0.5 border border-[var(--border-hairline)]"
               >
                 {filterTabs.map((tab) => {
                   const active = filter === tab.id;
@@ -304,15 +313,28 @@ export default function OverviewPage() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setFilter(tab.id)}
-                      className={`px-2.5 py-1 rounded-[7px] text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`relative px-2.5 py-1 rounded-full text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                         active
-                          ? "bg-[#FDFCF9] text-[#16221B] font-semibold shadow-[0_1px_2px_rgba(22,34,27,0.06)]"
-                          : "text-[#3F4F45] hover:text-[#16221B]"
+                          ? "text-[var(--ink-primary)] font-semibold"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
                       }`}
                     >
-                      <span>{tab.label}</span>
-                      <span className="tabular-nums text-[11px] text-[#68756A]">
-                        {tab.count}
+                      {active && (
+                        <motion.span
+                          layoutId="overview-filter-pill"
+                          transition={{
+                            type: "spring",
+                            stiffness: 440,
+                            damping: 32,
+                          }}
+                          className="absolute inset-0 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] shadow-xs"
+                        />
+                      )}
+                      <span className="relative z-10 inline-flex items-center gap-1.5">
+                        <span>{tab.label}</span>
+                        <span className="tabular-nums text-[11px] text-[var(--ink-muted)]">
+                          {tab.count}
+                        </span>
                       </span>
                     </button>
                   );
@@ -322,11 +344,11 @@ export default function OverviewPage() {
           </div>
 
           {filteredLeaks.length === 0 ? (
-            <div className="px-5 py-10 text-center text-[13px] text-[#68756A]">
+            <div className="px-5 py-10 text-center text-[13px] text-[var(--ink-muted)]">
               No leaks in this view.
             </div>
           ) : (
-            <ul className="divide-y divide-[#D8D5CA]">
+            <ul className="divide-y divide-[var(--border-hairline)]">
               {filteredLeaks.map((leak) => {
                 const meta = LEAK_CATEGORY_META[leak.category];
                 const trapPct = Math.round(
@@ -337,12 +359,12 @@ export default function OverviewPage() {
                 return (
                   <li
                     key={leak.id}
-                    className="px-4 sm:px-5 py-3.5 hover:bg-[#F4F2EC]/60 transition-colors"
+                    className="px-4 sm:px-5 py-3.5 hover:bg-[var(--bg-surface-elevated)]/65 transition-colors"
                   >
                     {/* Top Line: Merchant + Category Pill + Amount */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[14px] font-semibold text-[#16221B] truncate">
+                        <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
                           {leak.merchant}
                         </span>
                         <span
@@ -356,7 +378,9 @@ export default function OverviewPage() {
 
                       <span
                         className={`tabular-nums text-[14px] font-semibold shrink-0 ${
-                          isRecovered ? "text-[#3A5A40]" : "text-[#B33A2A]"
+                          isRecovered
+                            ? "text-[var(--safe)]"
+                            : "text-[var(--danger)]"
                         }`}
                       >
                         {formatINR(leak.amountInr)}
@@ -366,29 +390,30 @@ export default function OverviewPage() {
 
                     {/* Bottom Line: Single-line title + Confidence pill + Recover CTA */}
                     <div className="mt-2 flex items-center justify-between gap-3">
-                      <p className="text-[13px] text-[#3F4F45] line-clamp-1 min-w-0">
+                      <p className="text-[13px] text-[var(--ink-secondary)] line-clamp-1 min-w-0">
                         {getDisplayTitle(leak)}
                       </p>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="tabular-nums rounded-[6px] bg-[#E7F0EE] border border-[#BFD7D2] px-1.5 py-0.5 text-[11px] font-medium text-[#284B45]">
+                        <span className="tabular-nums rounded-[6px] bg-[var(--prism-bg)] border border-[var(--prism-border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--prism)]">
                           {trapPct}%
                         </span>
 
-                        <button
+                        <motion.button
                           type="button"
+                          whileTap={{ scale: 0.98 }}
                           onClick={() => openRecoveryDrawer(leak)}
                           className={`h-8 px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                             isRecovered
-                              ? "bg-[#FDFCF9] border border-[#D8D5CA] text-[#3F4F45] hover:text-[#16221B] hover:bg-[#E9E6DD]"
-                              : "bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC]"
+                              ? "bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                              : "bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)]"
                           }`}
                         >
                           <span>
                             {isEn ? "Recover" : getUiText(language, "ctaRecover")}
                           </span>
                           <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
-                        </button>
+                        </motion.button>
                       </div>
                     </div>
                   </li>
@@ -403,7 +428,7 @@ export default function OverviewPage() {
           {/* Mini Leak Mix Bar */}
           <div className="editorial-card p-4">
             <div
-              className="h-1.5 w-full rounded-full overflow-hidden flex bg-[#E9E6DD] gap-[2px]"
+              className="h-1.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-well)] gap-[2px]"
               role="img"
               aria-label="Leak category mix"
             >
@@ -420,7 +445,7 @@ export default function OverviewPage() {
                 ) : null
               )}
             </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] text-[#3F4F45]">
+            <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-secondary)]">
               {leakBreakdown.map((bucket) => (
                 <span
                   key={bucket.id}
@@ -432,7 +457,7 @@ export default function OverviewPage() {
                     aria-hidden="true"
                   />
                   <span className="truncate">{bucket.label}</span>
-                  <span className="text-[#68756A]">{bucket.pct}%</span>
+                  <span className="text-[var(--ink-muted)]">{bucket.pct}%</span>
                 </span>
               ))}
             </div>
@@ -441,12 +466,12 @@ export default function OverviewPage() {
           {/* Cooldowns */}
           <div className="editorial-card p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[14px] font-semibold text-[#16221B]">
+              <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
                 {isEn ? "Cooldowns" : getUiText(language, "cooldownVaultTitle")}
               </h2>
               <Link
                 href="/firewall"
-                className="text-[12px] font-medium text-[#3A5A40] hover:text-[#16221B] inline-flex items-center gap-0.5"
+                className="text-[12px] font-medium text-[var(--safe)] hover:text-[var(--ink-primary)] inline-flex items-center gap-0.5 transition-colors"
               >
                 <span>Firewall</span>
                 <ArrowRight className="h-3 w-3" strokeWidth={1.6} />
@@ -454,40 +479,42 @@ export default function OverviewPage() {
             </div>
 
             {coolingItems.length === 0 ? (
-              <p className="mt-3 text-[12.5px] text-[#68756A]">
+              <p className="mt-3 text-[12.5px] text-[var(--ink-muted)]">
                 No items cooling.
               </p>
             ) : (
-              <ul className="mt-3 divide-y divide-[#D8D5CA]">
+              <ul className="mt-3 divide-y divide-[var(--border-hairline)]">
                 {coolingItems.map((item) => (
                   <li
                     key={item.id}
                     className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0">
-                      <div className="text-[13px] font-medium text-[#16221B] truncate">
+                      <div className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
                         {item.itemName}
                       </div>
-                      <div className="text-[12px] font-semibold tabular-nums text-[#68756A]">
+                      <div className="text-[12px] font-semibold tabular-nums text-[var(--ink-muted)]">
                         {formatINR(item.priceInr)}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.98 }}
                         onClick={() => resolveCooldown(item.id, "rescued")}
-                        className="h-7 px-2.5 rounded-[7px] bg-[#EBF2EA] hover:bg-[#DCE9DA] border border-[#C5D7C2] text-[#3A5A40] text-[11.5px] font-semibold transition-colors cursor-pointer"
+                        className="h-7 px-2.5 rounded-[7px] bg-[var(--safe-bg)] hover:opacity-90 border border-[var(--safe-border)] text-[var(--safe)] text-[11.5px] font-semibold transition-opacity cursor-pointer"
                       >
                         Saved
-                      </button>
-                      <button
+                      </motion.button>
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.98 }}
                         onClick={() => resolveCooldown(item.id, "bought")}
-                        className="h-7 px-2.5 rounded-[7px] bg-[#FDFCF9] hover:bg-[#E9E6DD] border border-[#D8D5CA] text-[#3F4F45] text-[11.5px] font-medium transition-colors cursor-pointer"
+                        className="h-7 px-2.5 rounded-[7px] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-well)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] text-[11.5px] font-medium transition-colors cursor-pointer"
                       >
                         Bought
-                      </button>
+                      </motion.button>
                     </div>
                   </li>
                 ))}
@@ -498,38 +525,38 @@ export default function OverviewPage() {
           {/* Returns */}
           <div className="editorial-card p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[14px] font-semibold text-[#16221B]">
+              <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
                 {isEn ? "Returns" : getUiText(language, "warrantyVaultTitle")}
               </h2>
-              <span className="tabular-nums text-[12px] text-[#68756A]">
+              <span className="tabular-nums text-[12px] text-[var(--ink-muted)]">
                 {warranties.length}
               </span>
             </div>
 
             {warranties.length === 0 ? (
-              <p className="mt-3 text-[12.5px] text-[#68756A]">
+              <p className="mt-3 text-[12.5px] text-[var(--ink-muted)]">
                 No returns tracked.
               </p>
             ) : (
-              <ul className="mt-3 divide-y divide-[#D8D5CA]">
+              <ul className="mt-3 divide-y divide-[var(--border-hairline)]">
                 {warranties.map((warranty) => {
                   const closed = warranty.daysLeftReturn <= 0;
                   const urgent = !closed && warranty.daysLeftReturn <= 3;
                   const soon = !closed && warranty.daysLeftReturn <= 7;
                   const badgeClasses = closed
-                    ? "bg-[#E9E6DD] text-[#68756A] border-[#D8D5CA]"
+                    ? "bg-[var(--bg-well)] text-[var(--ink-muted)] border-[var(--border-hairline)]"
                     : urgent
-                      ? "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]"
+                      ? "bg-[var(--danger-bg)] text-[var(--danger)] border-[var(--danger-border)]"
                       : soon
-                        ? "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]"
-                        : "bg-[#EBF2EA] text-[#3A5A40] border-[#C5D7C2]";
+                        ? "bg-[var(--warn-bg)] text-[var(--warn)] border-[var(--warn-border)]"
+                        : "bg-[var(--safe-bg)] text-[var(--safe)] border-[var(--safe-border)]";
 
                   return (
                     <li
                       key={warranty.id}
                       className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5"
                     >
-                      <span className="text-[13px] font-medium text-[#16221B] truncate">
+                      <span className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
                         {warranty.productName}
                       </span>
                       <span

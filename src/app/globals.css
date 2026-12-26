@@ -1,43 +1,114 @@
 @import "tailwindcss";
 
 :root {
-  /* Earthy Forest Hues — Exact Palette + Deep Pine Shades */
+  /* Raw Earthy Forest Hues (User's Exact 5 Swatches) */
   --forest-parchment: #DAD7CD;
   --forest-sage: #A3B18A;
   --forest-moss: #588157;
   --forest-deep: #3A5A40;
   --forest-pine: #344E41;
-  --forest-canopy: #22352B;
   --forest-obsidian: #16221B;
 
-  /* Editorial Surface System */
-  --bg-canvas: #F4F2EC;
-  --bg-surface: #FDFCF9;
-  --bg-well: #E9E6DD;
-  --border-hairline: #D8D5CA;
-  --border-strong: #B8C0A8;
+  /* Light Theme — Built Directly on #DAD7CD Parchment Stone (No Flat Off-White!) */
+  --bg-canvas: #DAD7CD;
+  --bg-surface: #EAE7DF;
+  --bg-surface-elevated: #F1EFE8;
+  --bg-well: #CECAC0;
+  --border-hairline: #C2BEB1;
+  --border-strong: #9DA989;
 
-  /* Ink Hierarchy */
-  --ink-primary: #16221B;
-  --ink-secondary: #3F4F45;
-  --ink-muted: #68756A;
+  --ink-primary: #1A2820;
+  --ink-secondary: #344E41;
+  --ink-muted: #526256;
 
-  /* State-Only Semantic Accents */
-  --danger: #B33A2A;
-  --danger-bg: #FBF0EE;
-  --danger-border: #EFCBC5;
+  --btn-primary-bg: #344E41;
+  --btn-primary-hover: #273C31;
+  --btn-primary-ink: #EAE7DF;
+
+  /* Hero Dark Forest Card */
+  --hero-from: #344E41;
+  --hero-to: #1C2D24;
+  --hero-border: #3A5A40;
+  --hero-ink: #EAE7DF;
+  --hero-muted: #A3B18A;
+
+  /* Floating Navigation Dock */
+  --dock-bg: rgba(28, 45, 36, 0.92);
+  --dock-border: rgba(163, 177, 138, 0.25);
+  --dock-pill: #588157;
+  --dock-ink: #EAE7DF;
+  --dock-muted: #A3B18A;
+
+  /* Earth-Tuned State Semantics */
+  --danger: #A63424;
+  --danger-bg: #E7D2CA;
+  --danger-border: #D5ABA0;
 
   --safe: #3A5A40;
-  --safe-bg: #EBF2EA;
-  --safe-border: #C5D7C2;
+  --safe-bg: #CBD6C3;
+  --safe-border: #A3B18A;
 
-  --warn: #9E5D14;
-  --warn-bg: #FAF3E6;
-  --warn-border: #EAD4B0;
+  --warn: #8B4E0E;
+  --warn-bg: #E4D7BE;
+  --warn-border: #CEB58A;
 
-  --prism: #284B45;
-  --prism-bg: #E7F0EE;
-  --prism-border: #BFD7D2;
+  --prism: #254842;
+  --prism-bg: #C8D6CE;
+  --prism-border: #9CB5AC;
+
+  /* Circular theme reveal origin */
+  --theme-x: 50%;
+  --theme-y: 50%;
+  --theme-r: 150vmax;
+}
+
+html.dark {
+  /* Dark Theme — Deep Obsidian Pine Forest */
+  --bg-canvas: #111A15;
+  --bg-surface: #19261E;
+  --bg-surface-elevated: #213228;
+  --bg-well: #141F18;
+  --border-hairline: #2B3F33;
+  --border-strong: #3A5A40;
+
+  --ink-primary: #DAD7CD;
+  --ink-secondary: #A3B18A;
+  --ink-muted: #7C8F7C;
+
+  --btn-primary-bg: #A3B18A;
+  --btn-primary-hover: #B5C29E;
+  --btn-primary-ink: #111A15;
+
+  /* Hero Card in Dark Mode */
+  --hero-from: #22352A;
+  --hero-to: #15221B;
+  --hero-border: #3A5A40;
+  --hero-ink: #EAE7DF;
+  --hero-muted: #A3B18A;
+
+  /* Floating Navigation Dock */
+  --dock-bg: rgba(20, 31, 24, 0.90);
+  --dock-border: rgba(163, 177, 138, 0.22);
+  --dock-pill: #3A5A40;
+  --dock-ink: #EAE7DF;
+  --dock-muted: #8EA18A;
+
+  /* Earth-Tuned Dark Semantics */
+  --danger: #E88270;
+  --danger-bg: #2E1B18;
+  --danger-border: #552F29;
+
+  --safe: #A3B18A;
+  --safe-bg: #1C2E22;
+  --safe-border: #344E41;
+
+  --warn: #E2A85D;
+  --warn-bg: #2B2216;
+  --warn-border: #544024;
+
+  --prism: #94BFB6;
+  --prism-bg: #182C28;
+  --prism-border: #2C4E47;
 }
 
 @theme inline {
@@ -74,26 +145,59 @@ body {
   font-variation-settings: "SOFT" 30, "WONK" 0;
 }
 
-/* Aligned tabular numerals using Plus Jakarta Sans — no extra monospace font needed */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
 .editorial-card {
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  border-radius: 14px;
-}
-
-.forest-dark-card {
-  background: linear-gradient(160deg, #22352B 0%, #16221B 100%);
-  border: 1px solid #344E41;
-  color: #F4F2EC;
   border-radius: 16px;
 }
 
+.forest-dark-card {
+  background: linear-gradient(155deg, var(--hero-from) 0%, var(--hero-to) 100%);
+  border: 1px solid var(--hero-border);
+  color: var(--hero-ink);
+  border-radius: 18px;
+}
+
+/* View Transitions API — Circular Expanding Dark/Light Reveal */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+@keyframes theme-circle-reveal {
+  from {
+    clip-path: circle(0px at var(--theme-x) var(--theme-y));
+  }
+  to {
+    clip-path: circle(var(--theme-r) at var(--theme-x) var(--theme-y));
+  }
+}
+
+html.theme-transitioning::view-transition-new(root) {
+  animation: theme-circle-reveal 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transitioning::view-transition-new(root) {
+    animation: none;
+  }
+}
+
 .pb-safe {
-  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 ::-webkit-scrollbar {
@@ -106,6 +210,6 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #C7C6BC;
+  background: var(--border-strong);
   border-radius: 9999px;
 }
