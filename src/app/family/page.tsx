@@ -91,7 +91,7 @@ export default function FamilyPage() {
     warranties,
   } = useChupkeSe();
 
-  // Weekly Audio Strip state
+  // Weekly audio recap Strip state
   const [digestLangOverride, setDigestLangOverride] =
     useState<IndianLanguageCode | null>(null);
   const digestLang = digestLangOverride ?? language;
@@ -413,296 +413,299 @@ export default function FamilyPage() {
   }, [digestData, totalMonthlyLeaksInr, totalMoneyRescuedInr]);
 
   return (
-    <AppShell title="Family">
-      <div className="space-y-5">
-        {/* 1. Weekly Audio Strip */}
-        <section className="forest-dark-card p-4 sm:p-5 space-y-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <Headphones
-                className="h-4 w-4 text-[var(--hero-muted)] shrink-0"
-                strokeWidth={1.8}
-              />
-              <span className="text-[15px] font-semibold text-[var(--hero-ink)]">
-                Weekly Audio
-              </span>
-            </div>
+    <AppShell title="Family ledger">
+      <div className="family-layout">
+        <div className="tool-stack">
+          <section className="editorial-card entry-panel">
+            <h2 className="section-title">Add an expense</h2>
+            {/* Member Pills + Spoken Language */}
+            <div className="member-options flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap gap-1.5">
+                {MEMBER_PILLS.map((member) => {
+                  const active = selectedMemberId === member.id;
+                  return (
+                    <motion.button
+                      key={member.id}
+                      type="button"
+                      whileTap={{ scale: 0.94 }}
+                      aria-pressed={active}
+                      onClick={() => setSelectedMemberId(member.id)}
+                      className={`min-h-[34px] px-3.5 rounded-full text-[13px] font-medium border transition-colors cursor-pointer ${
+                        active
+                          ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                          : "bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
+                      }`}
+                    >
+                      {member.pillLabel}
+                    </motion.button>
+                  );
+                })}
+              </div>
 
-            <div className="flex items-center gap-2">
               <select
-                aria-label="Weekly audio language"
-                value={digestLang}
+                aria-label="Spoken language"
+                value={spokenLang}
                 onChange={(e) =>
-                  setDigestLangOverride(e.target.value as IndianLanguageCode)
+                  setSpokenLang(e.target.value as IndianLanguageCode)
                 }
-                className="flex-1 sm:flex-none min-h-[40px] sm:min-h-[38px] px-3 rounded-[9px] bg-black/25 border border-[var(--hero-border)] text-[13px] text-[var(--hero-ink)] focus:outline-none focus:border-[var(--hero-muted)]"
+                className="h-[34px] px-2.5 rounded-[8px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] text-[12.5px] font-medium text-[var(--ink-primary)] focus:outline-none focus:border-[var(--border-strong)]"
               >
                 {SUPPORTED_LANGUAGES.map((lang) => (
                   <option
                     key={lang.code}
                     value={lang.code}
-                    className="bg-[var(--forest-obsidian)] text-[var(--hero-ink)]"
+                    className="bg-[var(--bg-surface)] text-[var(--ink-primary)]"
                   >
                     {lang.nativeName}
                   </option>
                 ))}
               </select>
+            </div>
 
+            {/* Dictate + Single-line Input + Log */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submitTextEntry();
+              }}
+              className="expense-form"
+            >
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.96 }}
-                disabled={digestLoading}
-                onClick={() => void handleGenerateDigest()}
-                className="min-h-[40px] sm:min-h-[38px] px-4 rounded-[9px] bg-[var(--forest-sage)] hover:bg-[var(--hero-ink)] disabled:opacity-60 text-[var(--forest-obsidian)] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                whileTap={{ scale: 0.94 }}
+                disabled={logLoading}
+                onClick={
+                  isRecording ? stopRecording : () => void startRecording()
+                }
+                className={`relative h-11 px-3.5 rounded-[10px] text-[13px] font-medium inline-flex items-center gap-1.5 border transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+                  isRecording
+                    ? "bg-[var(--danger-bg)] border-[var(--danger)] text-[var(--danger)]"
+                    : "bg-[var(--safe-bg)] border-[var(--safe-border)] text-[var(--safe)] hover:border-[var(--safe)]"
+                }`}
               >
-                {digestLoading ? (
+                {isRecording ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-                    <span>Generating...</span>
+                    <Square className="h-3.5 w-3.5 fill-current" strokeWidth={2} />
+                    <span className="tabular-nums">
+                      {formatSeconds(recordSeconds)}
+                    </span>
                   </>
                 ) : (
-                  <span>Generate &amp; Play</span>
+                  <>
+                    <Mic className="h-4 w-4" strokeWidth={1.8} />
+                    <span>Dictate expense</span>
+                  </>
                 )}
               </motion.button>
-            </div>
-          </div>
 
-          {digestError && (
-            <div className="rounded-[9px] bg-[var(--danger)]/20 border border-[var(--danger)]/40 px-3 py-2 text-[12.5px] text-[var(--hero-ink)] flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-              <span>{digestError}</span>
-            </div>
-          )}
+              <input
+                type="text"
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                aria-label="Expense details"
+                placeholder="Pharmacy bill ₹1,850..."
+                className="flex-1 min-w-0 h-11 px-3.5 rounded-[10px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-surface-elevated)] text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+              />
 
-          <AnimatePresence>
-            {digestData && (
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
-                className="space-y-3 pt-3 border-t border-[var(--hero-border)]"
+              <motion.button
+                type="submit"
+                whileTap={{ scale: 0.96 }}
+                disabled={logLoading || !noteText.trim()}
+                className="h-11 px-4 rounded-[10px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] disabled:opacity-50 text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
               >
-                <audio
-                  ref={digestAudioRef}
-                  preload="metadata"
-                  onTimeUpdate={(e) =>
-                    setDigestCurrent(e.currentTarget.currentTime)
-                  }
-                  onLoadedMetadata={(e) =>
-                    setDigestDuration(e.currentTarget.duration || 0)
-                  }
-                  onEnded={() => setDigestPlaying(false)}
-                  onPause={() => setDigestPlaying(false)}
-                  onPlay={() => setDigestPlaying(true)}
-                  className="hidden"
+                {logLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                ) : (
+                  <span>Log</span>
+                )}
+              </motion.button>
+            </form>
+
+            <p className="example-label">Try an example</p>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_FAMILY_SAMPLES.map((item) => (
+                <motion.button
+                  key={item.preset.id}
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  disabled={logLoading}
+                  onClick={() => handleSampleClick(item)}
+                  className="h-8 px-3 rounded-full bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[12px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {item.label}
+                </motion.button>
+              ))}
+            </div>
+
+            {(micError || logError) && (
+              <div className="rounded-[9px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-3 py-2 text-[12.5px] text-[var(--danger)] flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+                <span>{micError || logError}</span>
+              </div>
+            )}
+          </section>
+
+          {/* 1. Weekly Audio Strip */}
+          <section className="forest-dark-card weekly space-y-4">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2.5">
+                <Headphones
+                  className="h-4 w-4 text-[var(--hero-muted)] shrink-0"
+                  strokeWidth={1.8}
                 />
+                <span className="text-[15px] font-semibold text-[var(--hero-ink)]">
+                  Weekly audio recap
+                </span>
+              </div>
 
-                <div className="flex items-center gap-3">
-                  {digestData.audioDataUrl && (
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.92 }}
-                      onClick={toggleDigestPlay}
-                      aria-label={digestPlaying ? "Pause audio" : "Play audio"}
-                      className="h-9 w-9 rounded-full bg-[var(--forest-sage)] hover:bg-[var(--hero-ink)] text-[var(--forest-obsidian)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Weekly audio language"
+                  value={digestLang}
+                  onChange={(e) =>
+                    setDigestLangOverride(e.target.value as IndianLanguageCode)
+                  }
+                  className="flex-1 min-w-0 min-h-[40px] sm:min-h-[38px] px-3 rounded-[9px] bg-black/25 border border-[var(--hero-border)] text-[13px] text-[var(--hero-ink)] focus:outline-none focus:border-[var(--hero-muted)]"
+                >
+                  {SUPPORTED_LANGUAGES.map((lang) => (
+                    <option
+                      key={lang.code}
+                      value={lang.code}
+                      className="bg-[var(--forest-obsidian)] text-[var(--hero-ink)]"
                     >
-                      {digestPlaying ? (
-                        <Pause className="h-4 w-4" strokeWidth={2} />
-                      ) : (
-                        <Play
-                          className="h-4 w-4 translate-x-[1px]"
-                          strokeWidth={2}
-                        />
-                      )}
-                    </motion.button>
-                  )}
+                      {lang.nativeName}
+                    </option>
+                  ))}
+                </select>
 
-                  <div className="flex-1 h-1.5 rounded-full bg-black/30 overflow-hidden">
-                    <div
-                      className="h-full bg-[var(--forest-sage)] rounded-full transition-all"
-                      style={{ width: `${digestProgressPct}%` }}
-                    />
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  disabled={digestLoading}
+                  onClick={() => void handleGenerateDigest()}
+                  className="min-h-[40px] sm:min-h-[38px] px-4 rounded-[9px] bg-[var(--forest-sage)] hover:bg-[var(--hero-ink)] disabled:opacity-60 text-[var(--forest-obsidian)] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                >
+                  {digestLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                      <span>Generating...</span>
+                    </>
+                  ) : (
+                    <span>Play recap</span>
+                  )}
+                </motion.button>
+              </div>
+            </div>
+
+            {digestError && (
+              <div className="rounded-[9px] bg-[var(--danger)]/20 border border-[var(--danger)]/40 px-3 py-2 text-[12.5px] text-[var(--hero-ink)] flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.7} />
+                <span>{digestError}</span>
+              </div>
+            )}
+
+            <AnimatePresence>
+              {digestData && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
+                  className="space-y-3 pt-3 border-t border-[var(--hero-border)]"
+                >
+                  <audio
+                    ref={digestAudioRef}
+                    preload="metadata"
+                    onTimeUpdate={(e) =>
+                      setDigestCurrent(e.currentTarget.currentTime)
+                    }
+                    onLoadedMetadata={(e) =>
+                      setDigestDuration(e.currentTarget.duration || 0)
+                    }
+                    onEnded={() => setDigestPlaying(false)}
+                    onPause={() => setDigestPlaying(false)}
+                    onPlay={() => setDigestPlaying(true)}
+                    className="hidden"
+                  />
+
+                  <div className="flex items-center gap-3">
+                    {digestData.audioDataUrl && (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.92 }}
+                        onClick={toggleDigestPlay}
+                        aria-label={digestPlaying ? "Pause audio" : "Play audio"}
+                        className="h-9 w-9 rounded-full bg-[var(--forest-sage)] hover:bg-[var(--hero-ink)] text-[var(--forest-obsidian)] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                      >
+                        {digestPlaying ? (
+                          <Pause className="h-4 w-4" strokeWidth={2} />
+                        ) : (
+                          <Play
+                            className="h-4 w-4 translate-x-[1px]"
+                            strokeWidth={2}
+                          />
+                        )}
+                      </motion.button>
+                    )}
+
+                    <div className="flex-1 h-1.5 rounded-full bg-black/30 overflow-hidden">
+                      <div
+                        className="h-full bg-[var(--forest-sage)] rounded-full transition-all"
+                        style={{ width: `${digestProgressPct}%` }}
+                      />
+                    </div>
+
+                    {digestDuration > 0 && (
+                      <span className="text-[11.5px] tabular-nums text-[var(--hero-muted)] shrink-0">
+                        {formatSeconds(digestCurrent)} /{" "}
+                        {formatSeconds(digestDuration)}
+                      </span>
+                    )}
                   </div>
 
-                  {digestDuration > 0 && (
-                    <span className="text-[11.5px] tabular-nums text-[var(--hero-muted)] shrink-0">
-                      {formatSeconds(digestCurrent)} /{" "}
-                      {formatSeconds(digestDuration)}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowScript((prev) => !prev)}
-                    className="text-[12px] text-[var(--hero-muted)] hover:text-[var(--hero-ink)] cursor-pointer transition-colors"
-                  >
-                    {showScript ? "Hide script" : "Script"}
-                  </button>
-
-                  <a
-                    href={whatsappShareUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[32px] px-3 rounded-full bg-[var(--forest-moss)] hover:bg-[var(--forest-sage)] text-[var(--hero-ink)] hover:text-[var(--forest-obsidian)] text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0"
-                  >
-                    <Share2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    <span>WhatsApp</span>
-                  </a>
-                </div>
-
-                <AnimatePresence>
-                  {showScript && (
-                    <motion.p
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.18 }}
-                      className="text-[13.5px] leading-relaxed text-[var(--hero-ink)]/90"
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowScript((prev) => !prev)}
+                      className="text-[12px] text-[var(--hero-muted)] hover:text-[var(--hero-ink)] cursor-pointer transition-colors"
                     >
-                      {digestData.scriptNative}
-                    </motion.p>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </section>
+                      {showScript ? "Hide script" : "Script"}
+                    </button>
 
-        {/* 2. Quick Log Card */}
-        <section className="editorial-card p-4 sm:p-5 space-y-3.5">
-          {/* Member Pills + Spoken Language */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap gap-1.5">
-              {MEMBER_PILLS.map((member) => {
-                const active = selectedMemberId === member.id;
-                return (
-                  <motion.button
-                    key={member.id}
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    onClick={() => setSelectedMemberId(member.id)}
-                    className={`min-h-[34px] px-3.5 rounded-full text-[13px] font-medium border transition-colors cursor-pointer ${
-                      active
-                        ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                        : "bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
-                    }`}
-                  >
-                    {member.pillLabel}
-                  </motion.button>
-                );
-              })}
-            </div>
+                    <a
+                      href={whatsappShareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[32px] px-3 rounded-full bg-[var(--forest-moss)] hover:bg-[var(--forest-sage)] text-[var(--hero-ink)] hover:text-[var(--forest-obsidian)] text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0"
+                    >
+                      <Share2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      <span>WhatsApp</span>
+                    </a>
+                  </div>
 
-            <select
-              aria-label="Spoken language"
-              value={spokenLang}
-              onChange={(e) =>
-                setSpokenLang(e.target.value as IndianLanguageCode)
-              }
-              className="h-[34px] px-2.5 rounded-[8px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] text-[12.5px] font-medium text-[var(--ink-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-            >
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <option
-                  key={lang.code}
-                  value={lang.code}
-                  className="bg-[var(--bg-surface)] text-[var(--ink-primary)]"
-                >
-                  {lang.nativeName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Dictate + Single-line Input + Log */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void submitTextEntry();
-            }}
-            className="flex items-center gap-2"
-          >
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              disabled={logLoading}
-              onClick={
-                isRecording ? stopRecording : () => void startRecording()
-              }
-              className={`relative h-11 px-3.5 rounded-[10px] text-[13px] font-medium inline-flex items-center gap-1.5 border transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
-                isRecording
-                  ? "bg-[var(--danger-bg)] border-[var(--danger)] text-[var(--danger)]"
-                  : "bg-[var(--safe-bg)] border-[var(--safe-border)] text-[var(--safe)] hover:border-[var(--safe)]"
-              }`}
-            >
-              {isRecording ? (
-                <>
-                  <Square className="h-3.5 w-3.5 fill-current" strokeWidth={2} />
-                  <span className="tabular-nums">
-                    {formatSeconds(recordSeconds)}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Mic className="h-4 w-4" strokeWidth={1.8} />
-                  <span>Dictate</span>
-                </>
+                  <AnimatePresence>
+                    {showScript && (
+                      <motion.p
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.18 }}
+                        className="text-[13.5px] leading-relaxed text-[var(--hero-ink)]/90"
+                      >
+                        {digestData.scriptNative}
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
               )}
-            </motion.button>
+            </AnimatePresence>
+          </section>
 
-            <input
-              type="text"
-              value={noteText}
-              onChange={(e) => setNoteText(e.target.value)}
-              placeholder="Pharmacy bill ₹1,850..."
-              className="flex-1 min-w-0 h-11 px-3.5 rounded-[10px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-surface-elevated)] text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-            />
-
-            <motion.button
-              type="submit"
-              whileTap={{ scale: 0.96 }}
-              disabled={logLoading || !noteText.trim()}
-              className="h-11 px-4 rounded-[10px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] disabled:opacity-50 text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
-            >
-              {logLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-              ) : (
-                <span>Log</span>
-              )}
-            </motion.button>
-          </form>
-
-          {/* 3 Compact Sample Chips */}
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_FAMILY_SAMPLES.map((item) => (
-              <motion.button
-                key={item.preset.id}
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                disabled={logLoading}
-                onClick={() => handleSampleClick(item)}
-                className="h-8 px-3 rounded-full bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[12px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {item.label}
-              </motion.button>
-            ))}
-          </div>
-
-          {(micError || logError) && (
-            <div className="rounded-[9px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-3 py-2 text-[12.5px] text-[var(--danger)] flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-              <span>{micError || logError}</span>
-            </div>
-          )}
-        </section>
-
-        {/* 3. Family Feed — Clean 2-Line Rows with All | Flagged Filter */}
+        </div>
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[13px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
-              Family Feed
+            <h2 className="section-title">
+              Activity
             </h2>
 
             <div
@@ -763,11 +766,11 @@ export default function FamilyPage() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-                      className="px-4 sm:px-5 py-3.5 space-y-1"
+                      className="family-entry"
                     >
                       {/* Line 1: Member + Amount */}
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
+                        <span className="text-[16px] font-semibold text-[var(--ink-primary)]">
                           {entry.memberName}
                         </span>
                         <span className="text-[14.5px] tabular-nums font-semibold text-[var(--ink-primary)] shrink-0">
@@ -775,17 +778,13 @@ export default function FamilyPage() {
                         </span>
                       </div>
 
-                      {/* Line 2: 1-Line Summary + Risk Badge ONLY when flagged */}
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-[12.5px] text-[var(--ink-secondary)] truncate min-w-0">
-                          {summary}
-                        </p>
-                        {entry.flaggedAsLeak && (
-                          <span className="shrink-0 px-2 py-0.5 rounded-[6px] bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger)] text-[11.5px] tabular-nums font-semibold">
-                            Risk {riskPct}%
-                          </span>
-                        )}
-                      </div>
+                      <p>{summary}</p>
+                      <details className={entry.flaggedAsLeak ? "flagged" : ""}>
+                        <summary>{entry.flaggedAsLeak ? "Review this expense" : "Original entry"}</summary>
+                        {entry.leakNote && <p>{entry.leakNote}</p>}
+                        {entry.flaggedAsLeak && <p>Estimated risk {riskPct}%</p>}
+                        <blockquote lang={entry.spokenLanguage}>{entry.rawTranscript}</blockquote>
+                      </details>
                     </motion.li>
                   );
                 })}

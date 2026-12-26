@@ -14,6 +14,10 @@ import {
   ScanLine,
   ShieldCheck,
   Upload,
+  Landmark,
+  Stethoscope,
+  ReceiptText,
+  MessageSquareText,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -25,6 +29,7 @@ import {
 } from "@/lib/finance";
 import { useChupkeSe } from "@/lib/store";
 import type {
+  ConvenienceTaxBreakdown,
   LeakCategory,
   LeakStatus,
   MoneyLeak,
@@ -54,7 +59,7 @@ interface VisualSamplePack {
 const VISUAL_PHOTO_SAMPLES: VisualSamplePack[] = [
   {
     id: "swiggy-photo-sample",
-    label: "Swiggy Photo",
+    label: "Swiggy photo",
     imagePath: "/samples/swiggy-checkout-sample.png",
     fileName: "swiggy-checkout-sample.png",
     sourceLabel: "Swiggy Checkout Photo",
@@ -62,7 +67,7 @@ const VISUAL_PHOTO_SAMPLES: VisualSamplePack[] = [
   },
   {
     id: "clinic-photo-sample",
-    label: "Clinic Photo",
+    label: "Clinic photo",
     imagePath: "/samples/clinic-bill-sample.png",
     fileName: "clinic-bill-sample.png",
     sourceLabel: "Apex Clinic Bill Photo",
@@ -70,11 +75,11 @@ const VISUAL_PHOTO_SAMPLES: VisualSamplePack[] = [
   },
 ];
 
-const SAMPLE_SHORT_LABELS: Record<string, string> = {
-  "hdfc-upi-statement": "HDFC Statement",
-  "zepto-swiggy-checkout": "Swiggy Bill",
-  "hospital-restaurant-bill": "Clinic Bill",
-  "upi-sms-alerts": "UPI SMS",
+const SAMPLE_TYPES: Record<string, { title: string; icon: typeof Landmark }> = {
+  "hdfc-upi-statement": { title: "HDFC statement", icon: Landmark },
+  "zepto-swiggy-checkout": { title: "Swiggy bill", icon: ReceiptText },
+  "hospital-restaurant-bill": { title: "Clinic bill", icon: Stethoscope },
+  "upi-sms-alerts": { title: "UPI SMS", icon: MessageSquareText },
 };
 
 const SPRING_PILL = { type: "spring" as const, stiffness: 460, damping: 34 };
@@ -102,6 +107,41 @@ function getStatusPillClasses(status: LeakStatus): string | null {
     return "bg-[var(--bg-well)] text-[var(--ink-muted)] border-[var(--border-hairline)]";
   }
   return null;
+}
+
+function CheckoutReview({ bill }: { bill: ConvenienceTaxBreakdown }) {
+  const [excluded, setExcluded] = useState<number[]>([]);
+  const total = bill.itemSubtotalInr + bill.hiddenFeesInr;
+  const difference = excluded.reduce((sum, index) => sum + bill.feeItems[index].amountInr, 0);
+
+  return (
+    <section className="editorial-card receipt">
+      <div className="forest-dark-card">
+        <h2 className="font-display">{formatINR(bill.hiddenFeesInr)} in extras</h2>
+        <p>{bill.convenienceTaxPercent.toFixed(1)}% above the {formatINR(bill.itemSubtotalInr)} item total</p>
+      </div>
+      {bill.feeItems.length > 0 && (
+        <fieldset>
+          <legend>Uncheck a fee to preview the difference.</legend>
+          {bill.feeItems.map((fee, index) => (
+            <label key={index}>
+              <input type="checkbox" checked={!excluded.includes(index)}
+                onChange={event => setExcluded(event.target.checked
+                  ? excluded.filter(i => i !== index) : [...excluded, index])} />
+              <span>{fee.label}</span>
+              <strong>{formatINR(fee.amountInr)}</strong>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="receipt-total"><span>Checkout total</span><strong>{formatINR(total)}</strong></div>
+      <div aria-live="polite">
+        {excluded.length > 0 && <div className="receipt-total preview-total">
+          <span>Preview only</span><strong>{formatINR(total - difference)}</strong>
+        </div>}
+      </div>
+    </section>
+  );
 }
 
 export default function XRayPage() {
@@ -262,7 +302,7 @@ export default function XRayPage() {
 
         window.setTimeout(() => {
           resultsSectionRef.current?.scrollIntoView({
-            behavior: "smooth",
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
             block: "start",
           });
         }, 80);
@@ -408,279 +448,279 @@ export default function XRayPage() {
   ];
 
   return (
-    <AppShell title="X-Ray" rightAction={null}>
+    <AppShell title="Scan a bill">
       <div className="space-y-5">
-        {/* 1. Sample Pills Strip */}
-        <section aria-label="Sample documents" className="space-y-2">
-          <div className="text-[11px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
-            Try sample
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {DEMO_XRAY_PACKS.map((pack) => {
-              const isActive = activeDemoId === pack.id;
-              const isRunning = isScanning && isActive;
-              return (
-                <motion.button
-                  key={pack.id}
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  disabled={isScanning}
-                  onClick={() => handleRunDemoPack(pack)}
-                  className={`min-h-[38px] px-3.5 rounded-full text-[13px] font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
-                    isActive
-                      ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                      : "bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                  }`}
-                >
-                  {isRunning && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
-                  )}
-                  <span>{SAMPLE_SHORT_LABELS[pack.id] ?? pack.title}</span>
-                </motion.button>
-              );
-            })}
-            {VISUAL_PHOTO_SAMPLES.map((sample) => {
-              const isActive = activeDemoId === sample.id;
-              const isRunning = isScanning && isActive;
-              return (
-                <motion.button
-                  key={sample.id}
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  disabled={isScanning}
-                  onClick={() => void handleRunVisualSample(sample)}
-                  className={`min-h-[38px] px-3.5 rounded-full text-[13px] font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
-                    isActive
-                      ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                      : "bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                  }`}
-                >
-                  {isRunning ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
-                  ) : (
-                    <ImageIcon className="h-3.5 w-3.5 opacity-80" strokeWidth={1.7} />
-                  )}
-                  <span>{sample.label}</span>
-                </motion.button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 2. Clean Upload / Paste Box */}
-        <section className="editorial-card p-4 sm:p-5 space-y-4">
-          <div
-            role="tablist"
-            aria-label="Input mode"
-            className="inline-grid grid-cols-2 p-0.5 rounded-[10px] bg-[var(--bg-well)] border border-[var(--border-hairline)]"
-          >
-            {workbenchTabs.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative min-h-[36px] px-4 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer ${
-                    isActive
-                      ? "text-[var(--ink-primary)] font-semibold"
-                      : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="xray-mode-pill"
-                      transition={SPRING_PILL}
-                      className="absolute inset-0 rounded-[8px] bg-[var(--bg-surface-elevated)] shadow-xs"
-                    />
-                  )}
-                  <span className="relative z-10">{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {activeTab === "upload" ? (
-            <div className="space-y-3">
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setIsDragging(true);
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                aria-label="Upload PDF or bill photo"
-                className={`rounded-[12px] border border-dashed px-4 py-6 text-center transition-colors cursor-pointer ${
-                  isDragging
-                    ? "border-[var(--border-strong)] bg-[var(--safe-bg)]/60"
-                    : "border-[var(--border-strong)] bg-[var(--bg-canvas)]/70 hover:border-[var(--ink-secondary)]"
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,.txt"
-                  onChange={(e) =>
-                    handleFileSelect(e.target.files?.[0] ?? null)
-                  }
-                  className="hidden"
-                />
-                <div className="mx-auto w-9 h-9 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--ink-secondary)]">
-                  <Upload className="h-4 w-4" strokeWidth={1.7} />
-                </div>
-                <p className="mt-2.5 text-[13.5px] font-medium text-[var(--ink-primary)]">
-                  Drop PDF or bill photo
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                {selectedFile ? (
-                  <div className="inline-flex items-center gap-2.5 rounded-[10px] bg-[var(--bg-well)] border border-[var(--border-hairline)] px-2.5 py-1.5 min-w-0">
-                    {previewImageUrl ? (
-                      <button
-                        type="button"
-                        onClick={() => setIsPreviewExpanded(true)}
-                        aria-label="Inspect uploaded bill photo"
-                        className="relative h-9 w-9 rounded-lg overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] shrink-0 cursor-pointer"
-                      >
-                        <Image
-                          src={previewImageUrl}
-                          alt={previewLabel || selectedFile.name}
-                          fill
-                          unoptimized
-                          className="object-cover"
-                        />
-                      </button>
-                    ) : (
-                      <FileCheck2
-                        className="h-4 w-4 text-[var(--safe)] shrink-0"
-                        strokeWidth={1.7}
+        <div className="scan-layout">
+          <section className="editorial-card scan-panel space-y-4">
+            <div
+              role="tablist"
+              aria-label="Input mode"
+              className="inline-grid grid-cols-2 p-0.5 rounded-[10px] bg-[var(--bg-well)] border border-[var(--border-hairline)]"
+            >
+              {workbenchTabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`relative min-h-[36px] px-4 rounded-[8px] text-[13px] font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? "text-[var(--ink-primary)] font-semibold"
+                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="xray-mode-pill"
+                        transition={SPRING_PILL}
+                        className="absolute inset-0 rounded-[8px] bg-[var(--bg-surface-elevated)] shadow-xs"
                       />
                     )}
-                    <span className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
-                      {selectedFile.name}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeTab === "upload" ? (
+              <div className="space-y-3">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Upload PDF or bill photo"
+                  className={`dropzone rounded-[12px] border border-dashed px-4 py-6 text-center transition-colors cursor-pointer ${
+                    isDragging
+                      ? "dragging border-[var(--border-strong)] bg-[var(--safe-bg)]/60"
+                      : "border-[var(--border-strong)] bg-[var(--bg-canvas)]/70 hover:border-[var(--ink-secondary)]"
+                  }`}
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.txt"
+                    onChange={(e) =>
+                      handleFileSelect(e.target.files?.[0] ?? null)
+                    }
+                    className="hidden"
+                  />
+                  <div className="mx-auto w-9 h-9 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--ink-secondary)]">
+                    <Upload className="h-6 w-6" strokeWidth={1.7} />
+                  </div>
+                  <p className="mt-2.5 text-[13.5px] font-medium text-[var(--ink-primary)]">
+                    Choose a file or drop it here
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  {selectedFile ? (
+                    <div className="inline-flex items-center gap-2.5 rounded-[10px] bg-[var(--bg-well)] border border-[var(--border-hairline)] px-2.5 py-1.5 min-w-0">
+                      {previewImageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setIsPreviewExpanded(true)}
+                          aria-label="Inspect uploaded bill photo"
+                          className="relative h-9 w-9 rounded-lg overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] shrink-0 cursor-pointer"
+                        >
+                          <Image
+                            src={previewImageUrl}
+                            alt={previewLabel || selectedFile.name}
+                            fill
+                            unoptimized
+                            className="object-cover"
+                          />
+                        </button>
+                      ) : (
+                        <FileCheck2
+                          className="h-4 w-4 text-[var(--safe)] shrink-0"
+                          strokeWidth={1.7}
+                        />
+                      )}
+                      <span className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
+                        {selectedFile.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedFile(null);
+                          clearPreview();
+                          if (fileInputRef.current) fileInputRef.current.value = "";
+                        }}
+                        aria-label="Remove file"
+                        className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[12px] text-[var(--ink-muted)]">
+                      PDF, PNG, JPG, WebP or TXT
                     </span>
+                  )}
+
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    disabled={!selectedFile || isScanning}
+                    onClick={handleUploadSubmit}
+                    className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-5 rounded-[9px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                  >
+                    {isScanning ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                        <span>Scanning...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ScanLine className="h-4 w-4" strokeWidth={1.7} />
+                        <span>Scan</span>
+                      </>
+                    )}
+                  </motion.button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <textarea
+                  aria-label="Statement, bill or SMS"
+                  value={rawText}
+                  onChange={(e) => {
+                    setRawText(e.target.value);
+                    if (activeDemoId) setActiveDemoId(null);
+                  }}
+                  rows={5}
+                  placeholder="Paste bank statement lines, bill breakdown, or UPI SMS..."
+                  className="w-full rounded-[10px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-surface-elevated)] p-3 text-[13px] leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none resize-y"
+                />
+
+                <div className="flex items-center justify-between gap-2.5">
+                  {rawText ? (
                     <button
                       type="button"
                       onClick={() => {
-                        setSelectedFile(null);
-                        clearPreview();
-                        if (fileInputRef.current) fileInputRef.current.value = "";
+                        setRawText("");
+                        setSourceLabel("");
+                        setActiveDemoId(null);
                       }}
-                      aria-label="Remove file"
-                      className="text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0"
+                      className="text-[12.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
-                      <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+                      Clear
                     </button>
-                  </div>
-                ) : (
-                  <span className="text-[12px] text-[var(--ink-muted)]">
-                    PDF, PNG, JPG, or TXT
-                  </span>
-                )}
-
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  disabled={!selectedFile || isScanning}
-                  onClick={handleUploadSubmit}
-                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[38px] px-5 rounded-[9px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
-                >
-                  {isScanning ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-                      <span>Scanning...</span>
-                    </>
                   ) : (
-                    <>
-                      <ScanLine className="h-4 w-4" strokeWidth={1.7} />
-                      <span>Scan</span>
-                    </>
+                    <span />
                   )}
-                </motion.button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <textarea
-                value={rawText}
-                onChange={(e) => {
-                  setRawText(e.target.value);
-                  if (activeDemoId) setActiveDemoId(null);
-                }}
-                rows={5}
-                placeholder="Paste bank statement lines, bill breakdown, or UPI SMS..."
-                className="w-full rounded-[10px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-surface-elevated)] p-3 text-[13px] leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none resize-y"
-              />
 
-              <div className="flex items-center justify-between gap-2.5">
-                {rawText ? (
-                  <button
+                  <motion.button
                     type="button"
-                    onClick={() => {
-                      setRawText("");
-                      setSourceLabel("");
-                      setActiveDemoId(null);
-                    }}
-                    className="text-[12.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    whileTap={{ scale: 0.96 }}
+                    disabled={!rawText.trim() || isScanning}
+                    onClick={handlePasteSubmit}
+                    className="min-h-[42px] sm:min-h-[38px] px-5 rounded-[9px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >
-                    Clear
-                  </button>
-                ) : (
-                  <span />
-                )}
-
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  disabled={!rawText.trim() || isScanning}
-                  onClick={handlePasteSubmit}
-                  className="min-h-[42px] sm:min-h-[38px] px-5 rounded-[9px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                >
-                  {isScanning ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
-                      <span>Scanning...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ScanLine className="h-4 w-4" strokeWidth={1.7} />
-                      <span>Scan</span>
-                    </>
-                  )}
-                </motion.button>
+                    {isScanning ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                        <span>Scanning...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ScanLine className="h-4 w-4" strokeWidth={1.7} />
+                        <span>Scan</span>
+                      </>
+                    )}
+                  </motion.button>
+                </div>
               </div>
-            </div>
-          )}
-
-          {/* Compact Loading Strip */}
-          <AnimatePresence>
-            {isScanning && (
-              <motion.div
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.18 }}
-                aria-live="polite"
-                className="rounded-[10px] bg-[var(--prism-bg)] border border-[var(--prism-border)] px-3.5 py-2.5 flex items-center gap-2.5 text-[13px] font-medium text-[var(--prism)]"
-              >
-                <Loader2 className="h-4 w-4 animate-spin shrink-0" strokeWidth={2} />
-                <span>Scanning...</span>
-              </motion.div>
             )}
-          </AnimatePresence>
-        </section>
+
+            {/* Compact Loading Strip */}
+            <AnimatePresence>
+              {isScanning && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18 }}
+                  aria-live="polite"
+                  className="rounded-[10px] bg-[var(--prism-bg)] border border-[var(--prism-border)] px-3.5 py-2.5 flex items-center gap-2.5 text-[13px] font-medium text-[var(--prism)]"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin shrink-0" strokeWidth={2} />
+                  <span>Scanning...</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </section>
+
+          <section aria-label="Sample documents" className="editorial-card samples">
+            <h2 className="section-title">Try a sample</h2>
+            <div className="sample-list">
+              {DEMO_XRAY_PACKS.map((pack) => {
+                const sample = SAMPLE_TYPES[pack.id];
+                const Icon = sample?.icon ?? ReceiptText;
+                const isActive = activeDemoId === pack.id;
+                const isRunning = isScanning && isActive;
+                return (
+                  <motion.button
+                    key={pack.id}
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    disabled={isScanning}
+                    onClick={() => handleRunDemoPack(pack)}
+                    className={`min-h-[38px] px-3.5 rounded-full text-[13px] font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
+                      isActive
+                        ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                        : "bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    {isRunning ? <Loader2 size={20} className="animate-spin" /> : <Icon size={20} />}
+                    <span>{sample?.title ?? pack.title}</span>
+                  </motion.button>
+                );
+              })}
+              {VISUAL_PHOTO_SAMPLES.map((sample) => {
+                const isActive = activeDemoId === sample.id;
+                const isRunning = isScanning && isActive;
+                return (
+                  <motion.button
+                    key={sample.id}
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    disabled={isScanning}
+                    onClick={() => void handleRunVisualSample(sample)}
+                    className={`min-h-[38px] px-3.5 rounded-full text-[13px] font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
+                      isActive
+                        ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                        : "bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                    }`}
+                  >
+                    {isRunning ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
+                    ) : (
+                      <ImageIcon size={20} />
+                    )}
+                    <span>{sample.label}</span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </section>
+
+        </div>
 
         {/* Error Banner */}
         <AnimatePresence>
@@ -695,7 +735,7 @@ export default function XRayPage() {
             >
               <div className="flex items-center gap-2 text-[13px] text-[var(--danger)] min-w-0">
                 <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-                <span className="truncate">{scanError}</span>
+                <span className="break-words">{scanError}</span>
               </div>
               {lastRequest && (
                 <motion.button
@@ -722,42 +762,22 @@ export default function XRayPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24, ease: EASE_OUT_EXPO }}
-              className="space-y-5 scroll-mt-20"
+              className="space-y-5"
             >
               {/* Compact 3-Number Strip */}
               <section className="editorial-card overflow-hidden">
-                <div className="grid grid-cols-3 divide-x divide-[var(--border-hairline)]">
-                  <div className="p-3.5 sm:p-5 min-w-0">
-                    <div className="text-[11px] font-medium text-[var(--ink-muted)] truncate">
-                      Monthly Leak
-                    </div>
-                    <div
-                      className={`mt-1.5 font-display tabular-nums text-[20px] sm:text-[28px] font-semibold tracking-[-0.02em] leading-none truncate ${
-                        activeResult.totalMonthlyLeakInr > 0
-                          ? "text-[var(--danger)]"
-                          : "text-[var(--safe)]"
-                      }`}
-                    >
-                      {formatINR(activeResult.totalMonthlyLeakInr)}
-                    </div>
+                <div className="scan-metrics">
+                  <div>
+                    <div>Monthly charges</div>
+                    <div>{formatINR(activeResult.totalMonthlyLeakInr)}</div>
                   </div>
-
-                  <div className="p-3.5 sm:p-5 min-w-0">
-                    <div className="text-[11px] font-medium text-[var(--ink-muted)] truncate">
-                      One-Time
-                    </div>
-                    <div className="mt-1.5 tabular-nums text-[18px] sm:text-[24px] font-semibold tracking-[-0.02em] leading-none text-[var(--ink-primary)] truncate">
-                      {formatINR(activeResult.totalOneTimeRecoverableInr)}
-                    </div>
+                  <div>
+                    <div>One-time charges</div>
+                    <div>{formatINR(activeResult.totalOneTimeRecoverableInr)}</div>
                   </div>
-
-                  <div className="p-3.5 sm:p-5 min-w-0">
-                    <div className="text-[11px] font-medium text-[var(--ink-muted)] truncate">
-                      10-Yr SIP
-                    </div>
-                    <div className="mt-1.5 tabular-nums text-[18px] sm:text-[24px] font-semibold tracking-[-0.02em] leading-none text-[var(--warn)] truncate">
-                      {formatINRCompact(activeResult.tenYearSipLostInr)}
-                    </div>
+                  <div>
+                    <div>10-year SIP estimate</div>
+                    <div>{formatINRCompact(activeResult.tenYearSipLostInr)}</div>
                   </div>
                 </div>
 
@@ -822,80 +842,14 @@ export default function XRayPage() {
                 )}
               </section>
 
-              {/* Convenience Tax Card */}
-              {activeResult.convenienceTax &&
-                (() => {
-                  const ct = activeResult.convenienceTax;
-                  const finalBill = ct.itemSubtotalInr + ct.hiddenFeesInr;
-                  const itemPct =
-                    finalBill > 0
-                      ? Math.round((ct.itemSubtotalInr / finalBill) * 100)
-                      : 0;
-                  const feePct = Math.max(0, 100 - itemPct);
-
-                  return (
-                    <section className="editorial-card p-3 sm:p-4 space-y-3.5">
-                      <div className="forest-dark-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-[13.5px] tabular-nums">
-                          <span className="text-[var(--hero-ink)]">
-                            Food {formatINR(ct.itemSubtotalInr)}
-                          </span>
-                          <span className="text-[var(--hero-muted)]">·</span>
-                          <span className="text-[#F4A69A]">
-                            Fees {formatINR(ct.hiddenFeesInr)}
-                          </span>
-                        </div>
-                        <span className="text-[14px] font-semibold tabular-nums text-[#F4A69A]">
-                          {ct.convenienceTaxPercent.toFixed(1)}% extra
-                        </span>
-                      </div>
-
-                      <div className="px-1 space-y-3.5">
-                        <div className="h-2.5 w-full rounded-full bg-[var(--bg-well)] overflow-hidden flex">
-                          <motion.div
-                            className="h-full bg-[var(--safe)]"
-                            initial={{ width: 0 }}
-                            animate={{ width: `${itemPct}%` }}
-                            transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
-                          />
-                          <motion.div
-                            className="h-full bg-[var(--danger)]"
-                            initial={{ width: 0 }}
-                            animate={{ width: `${feePct}%` }}
-                            transition={{
-                              duration: 0.5,
-                              delay: 0.08,
-                              ease: EASE_OUT_EXPO,
-                            }}
-                          />
-                        </div>
-
-                        {ct.feeItems.length > 0 && (
-                          <ul className="divide-y divide-[var(--border-hairline)]">
-                            {ct.feeItems.map((fee, idx) => (
-                              <li
-                                key={`${fee.label}-${idx}`}
-                                className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-[13px]"
-                              >
-                                <span className="text-[var(--ink-primary)] truncate">
-                                  {fee.label}
-                                </span>
-                                <span className="tabular-nums font-semibold text-[var(--danger)] shrink-0">
-                                  {formatINR(fee.amountInr)}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-                    </section>
-                  );
-                })()}
+              {activeResult.convenienceTax && (
+                <CheckoutReview key={activeResult.scanId} bill={activeResult.convenienceTax} />
+              )}
 
               {/* Leaks List */}
               <section className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-[13px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
+                  <h2 className="section-title">
                     Leaks
                   </h2>
                   <span className="text-[12px] tabular-nums text-[var(--ink-muted)]">
@@ -928,12 +882,12 @@ export default function XRayPage() {
                       return (
                         <li
                           key={liveLeak.id}
-                          className="px-4 sm:px-5 py-3.5 space-y-1.5"
+                          className="scan-finding"
                         >
                           {/* Line 1: Merchant + Category Pill + Amount */}
                           <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
+                            <div className="flex items-center flex-wrap gap-2 min-w-0">
+                              <span className="text-[15px] font-semibold text-[var(--ink-primary)]">
                                 {liveLeak.merchant}
                               </span>
                               <span
@@ -963,14 +917,13 @@ export default function XRayPage() {
                             </span>
                           </div>
 
-                          {/* Line 2: 1-line summary + Confidence + Recover -> */}
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-[12.5px] text-[var(--ink-secondary)] truncate min-w-0">
+                          <div className="mt-3 space-y-3">
+                            <p className="text-[14px] leading-relaxed text-[var(--ink-muted)]">
                               {liveLeak.summary}
                             </p>
                             <div className="flex items-center gap-2.5 shrink-0">
                               <span className="text-[11.5px] tabular-nums font-medium text-[var(--prism)]">
-                                {confidencePct}%
+                                Estimated leak risk {confidencePct}%
                               </span>
                               <motion.button
                                 type="button"
@@ -978,7 +931,7 @@ export default function XRayPage() {
                                 onClick={() => openRecoveryDrawer(liveLeak)}
                                 className="min-h-[32px] px-3 rounded-[8px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
                               >
-                                <span>Recover</span>
+                                <span>Review</span>
                                 <ArrowRight
                                   className="h-3.5 w-3.5"
                                   strokeWidth={1.7}
@@ -996,7 +949,7 @@ export default function XRayPage() {
               {/* Returns */}
               {activeResult.warranties.length > 0 && (
                 <section className="space-y-2.5">
-                  <h2 className="text-[13px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
+                  <h2 className="section-title">
                     Returns
                   </h2>
                   <ul className="editorial-card divide-y divide-[var(--border-hairline)]">
@@ -1005,7 +958,7 @@ export default function XRayPage() {
                         key={item.id}
                         className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3"
                       >
-                        <span className="text-[13.5px] font-medium text-[var(--ink-primary)] truncate">
+                        <span className="text-[14px] font-medium text-[var(--ink-primary)]">
                           {item.productName}
                         </span>
                         <span

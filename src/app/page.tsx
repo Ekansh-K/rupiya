@@ -8,17 +8,21 @@ import {
   Languages,
   Loader2,
   ScanLine,
-  ShieldAlert,
+  Clock3,
+  ChevronRight,
+  CreditCard,
+  ShoppingBag,
+  Repeat2,
+  ReceiptText,
+  CircleCheck,
+  Wallet,
+  CalendarDays,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { AppShell } from "@/components/AppShell";
 import { useChupkeSe } from "@/lib/store";
 import { getUiText } from "@/lib/i18n";
-import {
-  formatINR,
-  formatINRCompact,
-  LEAK_CATEGORY_META,
-} from "@/lib/finance";
+import { formatINR, formatINRCompact } from "@/lib/finance";
 import {
   SUPPORTED_LANGUAGES,
   type ActivityTransaction,
@@ -37,30 +41,6 @@ const INCOME_CHIPS = [
 ] as const;
 
 const GOAL_CHIPS = ["Emergency Fund", "Travel", "Home", "Invest"] as const;
-
-function getCategoryBadgeClasses(tone: "danger" | "warn" | "prism"): string {
-  switch (tone) {
-    case "danger":
-      return "bg-[var(--danger-bg)] text-[var(--danger)] border-[var(--danger-border)]";
-    case "warn":
-      return "bg-[var(--warn-bg)] text-[var(--warn)] border-[var(--warn-border)]";
-    case "prism":
-      return "bg-[var(--prism-bg)] text-[var(--prism)] border-[var(--prism-border)]";
-  }
-}
-
-function getPaymentRailBadgeClasses(
-  rail: ActivityTransaction["paymentRail"]
-): string {
-  switch (rail) {
-    case "UPI AutoPay":
-      return "bg-[var(--warn-bg)] text-[var(--warn)] border-[var(--warn-border)]";
-    case "Card":
-      return "bg-[var(--prism-bg)] text-[var(--prism)] border-[var(--prism-border)]";
-    default:
-      return "bg-[var(--bg-well)] text-[var(--ink-secondary)] border-[var(--border-hairline)]";
-  }
-}
 
 function resolveLeakForTransaction(
   txn: ActivityTransaction,
@@ -126,7 +106,8 @@ export default function OverviewPage() {
     openRecoveryDrawer,
     totalMonthlyLeaksInr,
     tenYearSipLostInr,
-    totalMoneyRescuedInr,
+    recoveredFromLeaksInr,
+    rescuedFromCooldownsInr,
   } = useChupkeSe();
 
   const isEn = language === "en-IN";
@@ -291,71 +272,52 @@ export default function OverviewPage() {
     { id: "activity", label: "Activity", count: transactions.length },
   ];
 
+  const recordedAmount = recoveredFromLeaksInr.toLocaleString("en-IN", {
+    style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2,
+  });
+  const priority = leaks.find(leak => leak.status === "open");
   return (
-    <AppShell title={isEn ? "Overview" : getUiText(language, "navOverview")}>
-      {/* Primary Dark Forest Hero Card */}
-      <section aria-label="Monthly Leaks">
-        <div className="forest-dark-card p-5 sm:p-6">
-          <div className="text-[12px] font-medium text-[var(--hero-muted)]">
-            {isEn ? "Monthly Leaks" : getUiText(language, "kpiMonthlyLeaks")}
+    <AppShell title={isEn ? "Overview" : getUiText(language, "navOverview")}
+      rightAction={<div className="quick-links">
+        <Link className="action secondary" href="/firewall">
+          <Clock3 size={17} />{isEn ? "Check spend" : getUiText(language, "navFirewall")}
+        </Link>
+        <Link className="action" href="/xray">
+          <ScanLine size={17} />{isEn ? "Scan bill" : getUiText(language, "ctaScanShort")}
+        </Link>
+      </div>}>
+      <div className="overview-layout">
+        <section className="forest-dark-card balance">
+          {leaks.length === 0 ? (
+            <>
+              <h2 className="font-display">Check your first bill</h2>
+              <p>Try a sample or scan a receipt to spot extra charges.</p>
+              <Link className="action" href="/xray"><ScanLine size={18} />Open scanner</Link>
+            </>
+          ) : (
+            <>
+              <p className="hero-label">{isEn ? "Monthly charges to review" : getUiText(language, "kpiMonthlyLeaks")}</p>
+              <h2 className="font-display tabular-nums">{formatINR(totalMonthlyLeaksInr)}
+                <span> / month</span>
+              </h2>
+              {priority ? (
+                <button className="review-next" onClick={() => openRecoveryDrawer(priority)}>
+                  <span>{isEn ? "Review" : getUiText(language, "ctaRecover")} {priority.merchant}</span>
+                  <ArrowRight size={18} />
+                </button>
+              ) : <p>{counts.disputed ? "Waiting on disputed charges" : "All charges reviewed"}</p>}
+            </>
+          )}
+        </section>
+        <section className="editorial-card outcomes" aria-label="Outcomes">
+          <div><span className="tile-icon"><Wallet size={21} /></span>
+            <div>Recorded recoveries<strong>{recordedAmount}</strong></div>
           </div>
-
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="font-display tabular-nums text-[38px] sm:text-[46px] font-semibold tracking-[-0.03em] text-[var(--hero-ink)] leading-none">
-              {formatINR(totalMonthlyLeaksInr)}
-            </span>
-            <span className="text-[15px] font-medium text-[var(--hero-muted)]">
-              /mo
-            </span>
+          <div><span className="tile-icon warm"><CircleCheck size={21} /></span>
+            <div>Purchases skipped<strong>{formatINR(rescuedFromCooldownsInr)}</strong></div>
           </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-black/20 border border-[var(--hero-border)] px-3 py-1 text-[12px] text-[var(--hero-ink)] tabular-nums">
-              10-yr SIP:
-              <span className="ml-1 font-semibold text-[#E88270]">
-                {formatINRCompact(tenYearSipLostInr)}
-              </span>
-            </span>
-            <span className="inline-flex items-center rounded-full bg-white/10 border border-[var(--hero-border)] px-3 py-1 text-[12px] text-[var(--hero-ink)] tabular-nums">
-              Rescued:
-              <span className="ml-1 font-semibold text-[var(--hero-muted)]">
-                {formatINR(totalMoneyRescuedInr)}
-              </span>
-            </span>
-          </div>
-
-          <div className="mt-5 flex items-center gap-2.5">
-            <motion.div whileTap={{ scale: 0.98 }}>
-              <Link
-                href="/xray"
-                className="h-9.5 px-4 rounded-[10px] bg-[var(--forest-parchment)] hover:bg-[var(--hero-ink)] text-[var(--forest-obsidian)] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
-              >
-                <ScanLine className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span>
-                  {isEn ? "Scan Bill" : getUiText(language, "ctaScanShort")}
-                </span>
-              </Link>
-            </motion.div>
-
-            <motion.div whileTap={{ scale: 0.98 }}>
-              <Link
-                href="/firewall"
-                className="h-9.5 px-4 rounded-[10px] bg-white/10 hover:bg-white/15 border border-[var(--hero-border)] text-[var(--hero-ink)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
-              >
-                <ShieldAlert
-                  className="h-3.5 w-3.5 text-[var(--hero-muted)]"
-                  strokeWidth={1.7}
-                />
-                <span>
-                  {isEn ? "Check Spend" : getUiText(language, "navFirewall")}
-                </span>
-              </Link>
-            </motion.div>
-          </div>
-        </div>
-      </section>
-
-      {/* Clean 2-Step First-Time Onboarding */}
+        </section>
+      </div>
       {showOnboarding && (
         <section aria-label="Quick setup" className="mt-5">
           <div className="editorial-card p-4 sm:p-5 space-y-4">
@@ -448,56 +410,17 @@ export default function OverviewPage() {
         </section>
       )}
 
-      {/* Main Content Grid */}
-      <section className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Active Leaks & Activity Card */}
-        <div className="lg:col-span-8 editorial-card overflow-hidden">
-          <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
-            {/* Leaks | Activity Segmented Toggle */}
-            <div
-              role="tablist"
-              aria-label="Primary queue view"
-              className="inline-flex items-center rounded-full bg-[var(--bg-well)] p-0.5 border border-[var(--border-hairline)]"
-            >
-              {mainTabs.map((tab) => {
-                const active = mainTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setMainTab(tab.id)}
-                    className={`relative px-3 py-1 rounded-full text-[12.5px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                      active
-                        ? "text-[var(--ink-primary)] font-semibold"
-                        : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="overview-main-tab-pill"
-                        transition={{
-                          type: "spring",
-                          stiffness: 440,
-                          damping: 32,
-                        }}
-                        className="absolute inset-0 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] shadow-xs"
-                      />
-                    )}
-                    <span className="relative z-10 inline-flex items-center gap-1.5">
-                      <span>{tab.label}</span>
-                      <span className="tabular-nums text-[11px] text-[var(--ink-muted)]">
-                        {tab.count}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
+      <div className="overview-layout lower">
+        <section className="editorial-card queue">
+          <div className="queue-header">
+            <div className="queue-tabs" role="group" aria-label="Primary queue view">
+              {mainTabs.map(tab => (
+                <button key={tab.id} aria-pressed={mainTab === tab.id} onClick={() => setMainTab(tab.id)}>
+                  {tab.label} <span>{tab.count}</span>
+                </button>
+              ))}
             </div>
-
-            {mainTab === "leaks" ? (
-              <div className="flex items-center gap-2 flex-wrap">
+            {mainTab === "leaks" && <div className="flex items-center gap-2 flex-wrap">
                 {!isEn && leaks.length > 0 && (
                   <motion.button
                     type="button"
@@ -525,55 +448,12 @@ export default function OverviewPage() {
                   </motion.button>
                 )}
 
-                <div
-                  role="tablist"
-                  aria-label="Filter leaks"
-                  className="inline-flex items-center rounded-full bg-[var(--bg-well)] p-0.5 border border-[var(--border-hairline)]"
-                >
-                  {filterTabs.map((tab) => {
-                    const active = filter === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setFilter(tab.id)}
-                        className={`relative px-2.5 py-1 rounded-full text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                          active
-                            ? "text-[var(--ink-primary)] font-semibold"
-                            : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                        }`}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="overview-filter-pill"
-                            transition={{
-                              type: "spring",
-                              stiffness: 440,
-                              damping: 32,
-                            }}
-                            className="absolute inset-0 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] shadow-xs"
-                          />
-                        )}
-                        <span className="relative z-10 inline-flex items-center gap-1.5">
-                          <span>{tab.label}</span>
-                          <span className="tabular-nums text-[11px] text-[var(--ink-muted)]">
-                            {tab.count}
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <span className="text-[12px] text-[var(--ink-muted)] tabular-nums">
-                UPI · Card · AutoPay · Cash
-              </span>
-            )}
+              <select className="field-select" aria-label="Filter leaks" value={filter}
+                onChange={e => setFilter(e.target.value as QueueFilter)}>
+                {filterTabs.map(tab => <option key={tab.id} value={tab.id}>{tab.label} ({tab.count})</option>)}
+              </select>
+            </div>}
           </div>
-
           {mainTab === "leaks" ? (
             filteredLeaks.length === 0 ? (
               <div className="px-5 py-10 text-center space-y-3">
@@ -594,75 +474,19 @@ export default function OverviewPage() {
               </div>
             ) : (
               <ul className="divide-y divide-[var(--border-hairline)]">
-                {filteredLeaks.map((leak) => {
-                  const meta = LEAK_CATEGORY_META[leak.category];
-                  const trapPct = Math.round(
-                    (leak.prism?.overchargeOrTrapProb ?? 0.85) * 100
-                  );
-                  const isRecovered = leak.status === "recovered";
-
+                {filteredLeaks.map(leak => {
+                  const Icon = leak.category === "upi_autopay_trap" ? Repeat2
+                    : leak.category === "credit_card_fee" ? CreditCard
+                    : leak.category === "dark_pattern_fee" ? ShoppingBag : ReceiptText;
                   return (
-                    <li
-                      key={leak.id}
-                      className="px-4 sm:px-5 py-3.5 hover:bg-[var(--bg-surface-elevated)]/65 transition-colors"
-                    >
-                      {/* Top Line: Merchant + Category Pill + Amount */}
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
-                            {leak.merchant}
-                          </span>
-                          <span
-                            className={`inline-flex items-center rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium shrink-0 ${getCategoryBadgeClasses(
-                              meta.tone
-                            )}`}
-                          >
-                            {meta.shortLabel}
-                          </span>
-                        </div>
-
-                        <span
-                          className={`tabular-nums text-[14px] font-semibold shrink-0 ${
-                            isRecovered
-                              ? "text-[var(--safe)]"
-                              : "text-[var(--danger)]"
-                          }`}
-                        >
-                          {formatINR(leak.amountInr)}
-                          {leak.isRecurringMonthly ? "/mo" : ""}
-                        </span>
-                      </div>
-
-                      {/* Bottom Line: Single-line title + Confidence pill + Recover CTA */}
-                      <div className="mt-2 flex items-center justify-between gap-3">
-                        <p className="text-[13px] text-[var(--ink-secondary)] line-clamp-1 min-w-0">
-                          {getDisplayTitle(leak)}
-                        </p>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="tabular-nums rounded-[6px] bg-[var(--prism-bg)] border border-[var(--prism-border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--prism)]">
-                            {trapPct}%
-                          </span>
-
-                          <motion.button
-                            type="button"
-                            whileTap={{ scale: 0.98 }}
-                            onClick={() => openRecoveryDrawer(leak)}
-                            className={`h-8 px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                              isRecovered
-                                ? "bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-                                : "bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)]"
-                            }`}
-                          >
-                            <span>
-                              {isEn
-                                ? "Recover"
-                                : getUiText(language, "ctaRecover")}
-                            </span>
-                            <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
-                          </motion.button>
-                        </div>
-                      </div>
+                    <li key={leak.id}>
+                      <button className="charge-row" onClick={() => openRecoveryDrawer(leak)}>
+                        <span className={Icon === ShoppingBag ? "tile-icon warm" : "tile-icon"}><Icon size={21} /></span>
+                        <span className="charge-name">{leak.merchant}</span>
+                        <span className="charge-value">{formatINR(leak.amountInr)}{leak.isRecurringMonthly && "/mo"}</span>
+                        <span className="charge-note">{getDisplayTitle(leak)}</span>
+                        <ChevronRight size={17} />
+                      </button>
                     </li>
                   );
                 })}
@@ -684,134 +508,49 @@ export default function OverviewPage() {
           ) : (
             <ul className="divide-y divide-[var(--border-hairline)]">
               {transactions.map((txn) => (
-                <li
-                  key={txn.id}
-                  className="px-4 sm:px-5 py-3 hover:bg-[var(--bg-surface-elevated)]/65 transition-colors"
-                >
-                  {/* Top Line: Merchant + Payment Rail Pill + Amount */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
-                        {txn.merchant}
-                      </span>
-                      <span
-                        className={`inline-flex items-center rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium shrink-0 ${getPaymentRailBadgeClasses(
-                          txn.paymentRail
-                        )}`}
-                      >
-                        {txn.paymentRail}
-                      </span>
-                    </div>
-
-                    <span
-                      className={`tabular-nums text-[14px] font-semibold shrink-0 ${
-                        txn.isLeak
-                          ? "text-[var(--danger)]"
-                          : "text-[var(--ink-primary)]"
-                      }`}
-                    >
-                      {formatINR(txn.amountInr)}
-                    </span>
-                  </div>
-
-                  {/* Bottom Line: Date + Category + Leak badge linking to RecoveryDrawer */}
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)] min-w-0 truncate">
-                      <span className="tabular-nums shrink-0">{txn.date}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate">{txn.category}</span>
-                    </div>
-
-                    {txn.isLeak && (
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        onClick={() =>
-                          openRecoveryDrawer(
-                            resolveLeakForTransaction(txn, leaks)
-                          )
-                        }
-                        className="shrink-0 inline-flex items-center gap-1 rounded-[6px] bg-[var(--danger-bg)] hover:opacity-90 border border-[var(--danger-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)] transition-opacity cursor-pointer"
-                      >
-                        <span>Leak</span>
-                        <ArrowRight className="h-2.5 w-2.5" strokeWidth={2} />
-                      </motion.button>
-                    )}
-                  </div>
+                <li key={txn.id}>
+                  <button className="charge-row" disabled={!txn.isLeak}
+                    onClick={() => openRecoveryDrawer(resolveLeakForTransaction(txn, leaks))}>
+                    <span className="tile-icon"><ReceiptText size={20} /></span>
+                    <span className="charge-name">{txn.merchant}</span>
+                    <span className="charge-value">{formatINR(txn.amountInr)}</span>
+                    <span className="charge-note">{txn.date} · {txn.category} · {txn.paymentRail}</span>
+                    {txn.isLeak && <ChevronRight size={17} />}
+                  </button>
                 </li>
               ))}
             </ul>
           )}
-        </div>
-
-        {/* Compact Side Rail */}
-        <div className="lg:col-span-4 space-y-4">
-          {/* Mini Leak Mix Bar */}
-          <div className="editorial-card p-4">
-            <div
-              className="h-1.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-well)] gap-[2px]"
-              role="img"
-              aria-label="Leak category mix"
-            >
-              {leakBreakdown.map((bucket) =>
-                bucket.pct > 0 ? (
-                  <div
-                    key={bucket.id}
-                    style={{
-                      width: `${bucket.pct}%`,
-                      backgroundColor: bucket.color,
-                    }}
-                    className="h-full first:rounded-l-full last:rounded-r-full"
-                  />
-                ) : null
-              )}
-            </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-secondary)]">
-              {leakBreakdown.map((bucket) => (
-                <span
-                  key={bucket.id}
-                  className="inline-flex items-center gap-1.5 tabular-nums min-w-0"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{ backgroundColor: bucket.color }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{bucket.label}</span>
-                  <span className="text-[var(--ink-muted)]">{bucket.pct}%</span>
-                </span>
-              ))}
-            </div>
-          </div>
-
+        </section>
+        <aside className="rail">
           {/* Cooldowns */}
           <div className="editorial-card p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
-                {isEn ? "Cooldowns" : getUiText(language, "cooldownVaultTitle")}
+                <Clock3 size={18} />{isEn ? "On hold" : getUiText(language, "cooldownVaultTitle")}
               </h2>
               <Link
                 href="/firewall"
                 className="text-[12px] font-medium text-[var(--safe)] hover:text-[var(--ink-primary)] inline-flex items-center gap-0.5 transition-colors"
               >
-                <span>Firewall</span>
+                <span>View all</span>
                 <ArrowRight className="h-3 w-3" strokeWidth={1.6} />
               </Link>
             </div>
 
             {coolingItems.length === 0 ? (
               <p className="mt-3 text-[12.5px] text-[var(--ink-muted)]">
-                No items cooling.
+                No purchases on hold.
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[var(--border-hairline)]">
                 {coolingItems.map((item) => (
                   <li
                     key={item.id}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5"
+                    className="py-2.5 first:pt-0 last:pb-0 held-item"
                   >
                     <div className="min-w-0">
-                      <div className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
+                      <div className="text-[14px] font-medium text-[var(--ink-primary)]">
                         {item.itemName}
                       </div>
                       <div className="text-[12px] font-semibold tabular-nums text-[var(--ink-muted)]">
@@ -826,7 +565,7 @@ export default function OverviewPage() {
                         onClick={() => resolveCooldown(item.id, "rescued")}
                         className="h-7 px-2.5 rounded-[7px] bg-[var(--safe-bg)] hover:opacity-90 border border-[var(--safe-border)] text-[var(--safe)] text-[11.5px] font-semibold transition-opacity cursor-pointer"
                       >
-                        Saved
+                        Skip purchase
                       </motion.button>
                       <motion.button
                         type="button"
@@ -847,7 +586,7 @@ export default function OverviewPage() {
           <div className="editorial-card p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
-                {isEn ? "Returns" : getUiText(language, "warrantyVaultTitle")}
+                <CalendarDays size={18} />{isEn ? "Returns" : getUiText(language, "warrantyVaultTitle")}
               </h2>
               <span className="tabular-nums text-[12px] text-[var(--ink-muted)]">
                 {warranties.length}
@@ -877,7 +616,7 @@ export default function OverviewPage() {
                       key={warranty.id}
                       className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5"
                     >
-                      <span className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
+                      <span className="text-[14px] font-medium text-[var(--ink-primary)]">
                         {warranty.productName}
                       </span>
                       <span
@@ -891,8 +630,20 @@ export default function OverviewPage() {
               </ul>
             )}
           </div>
-        </div>
-      </section>
+          {leaks.length > 0 && <details className="editorial-card breakdown">
+            <summary>Annual impact</summary>
+            {leakBreakdown.map(bucket => (
+              <div key={bucket.id} className="mix-bar">
+                <span>{bucket.label}</span>
+                <div><i style={{ width: bucket.pct + "%", background: bucket.color }} /></div>
+                <span>{bucket.pct}%</span>
+              </div>
+            ))}
+            <p>Recurring charges over 12 months, plus one-time fees.</p>
+            <p>At an assumed 12% annual return, investing {formatINR(totalMonthlyLeaksInr)} monthly for 10 years could grow to {formatINRCompact(tenYearSipLostInr)}.</p>
+          </details>}
+        </aside>
+      </div>
     </AppShell>
   );
 }

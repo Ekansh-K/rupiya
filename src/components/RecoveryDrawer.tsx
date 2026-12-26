@@ -5,7 +5,6 @@ import {
   AlertCircle,
   ArrowUpRight,
   Check,
-  CheckCircle2,
   ChevronDown,
   Copy,
   ExternalLink,
@@ -15,7 +14,6 @@ import {
   Pause,
   Play,
   RefreshCw,
-  Scale,
   Smartphone,
   Volume2,
   X,
@@ -117,7 +115,7 @@ function RecoveryDrawerPanel({
   const [isDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 640 : true
   );
-  const [activeTab, setActiveTab] = useState<DrawerTab>("email");
+  const [activeTab, setActiveTab] = useState<DrawerTab>(leak.category === "upi_autopay_trap" ? "revoke" : "email");
   const [editedEmailByKey, setEditedEmailByKey] = useState<
     Record<string, string>
   >({});
@@ -208,9 +206,7 @@ function RecoveryDrawerPanel({
     };
   }, [leak, language, cacheKey, kit, onCacheKit, retryToken]);
 
-  const recoveryAmount = leak.isRecurringMonthly
-    ? leak.annualizedDrainInr
-    : leak.amountInr;
+  const [recordingRefund, setRecordingRefund] = useState(false);
 
   const emailBody = kit
     ? (editedEmailByKey[cacheKey] ?? kit.disputeEmailBody)
@@ -320,7 +316,7 @@ function RecoveryDrawerPanel({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end"
+      className="recovery fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end"
       role="dialog"
       aria-modal="true"
       aria-labelledby="recovery-drawer-title"
@@ -353,7 +349,7 @@ function RecoveryDrawerPanel({
             <div className="flex items-baseline gap-2.5 min-w-0">
               <h2
                 id="recovery-drawer-title"
-                className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)] truncate"
+                className="text-[18px] font-semibold tracking-tight break-words"
               >
                 {leak.merchant}
               </h2>
@@ -374,17 +370,6 @@ function RecoveryDrawerPanel({
             </motion.button>
           </div>
 
-          <div className="mt-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-[7px] bg-[var(--bg-well)] border border-[var(--border-hairline)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] max-w-full">
-              <Scale
-                className="h-3 w-3 text-[var(--ink-muted)] shrink-0"
-                strokeWidth={1.6}
-              />
-              <span className="truncate">
-                {kit?.ruleCitation || leak.indianRuleHint}
-              </span>
-            </span>
-          </div>
         </div>
 
         {/* 3 Crisp Pill Tabs with Gliding Spring Indicator */}
@@ -430,8 +415,16 @@ function RecoveryDrawerPanel({
         {/* Scrollable Body */}
         <div
           data-lenis-prevent
-          className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5"
+          className="recovery-content flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4"
         >
+          <section className="editorial-card evidence">
+            <p>{leak.summary}</p>
+            <details>
+              <summary>Evidence and guidance</summary>
+              <blockquote>{leak.evidenceSnippet}</blockquote>
+              <p>{kit?.ruleCitation || leak.indianRuleHint}</p>
+            </details>
+          </section>
           {isLoadingKit && (
             <div className="editorial-card p-4 space-y-3">
               <div className="flex items-center gap-2 text-[13px] text-[var(--ink-secondary)]">
@@ -777,32 +770,33 @@ function RecoveryDrawerPanel({
           )}
         </div>
 
-        {/* Sticky Footer */}
-        <div className="bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] px-4 sm:px-5 py-3 pb-safe flex items-center justify-end gap-2 shrink-0">
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.98 }}
-            onClick={onMarkDisputed}
-            disabled={leak.status === "disputed"}
-            className="h-9 px-3.5 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-well)] disabled:opacity-50 text-[var(--ink-primary)] text-[13px] font-medium transition-colors cursor-pointer"
-          >
-            Disputed
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.98 }}
-            onClick={() => onMarkRecovered(recoveryAmount)}
-            disabled={leak.status === "recovered"}
-            className="h-9 px-3.5 rounded-[9px] bg-[var(--safe)] hover:opacity-90 disabled:opacity-60 text-[var(--btn-primary-ink)] text-[13px] font-medium tabular-nums inline-flex items-center gap-1.5 transition-opacity cursor-pointer"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span>
-              {leak.status === "recovered"
-                ? "Recovered"
-                : `Recovered (+${formatINR(recoveryAmount)})`}
-            </span>
-          </motion.button>
+        <div className="recovery-actions">
+          {recordingRefund ? (
+            <form onSubmit={event => {
+              event.preventDefault();
+              const amount = Number(new FormData(event.currentTarget).get("amount"));
+              onMarkRecovered(amount);
+            }}>
+              <label>Amount received (₹)
+                <input name="amount" inputMode="decimal" type="number" min="0" step="0.01"
+                  required defaultValue={leak.recoveredAmountInr} />
+              </label>
+              <div>
+                <button type="button" className="action secondary" onClick={() => setRecordingRefund(false)}>Cancel</button>
+                <button className="action" type="submit">Save recovery</button>
+              </div>
+            </form>
+          ) : (
+            <div>
+              <button type="button" className="action secondary" onClick={onMarkDisputed}
+                disabled={leak.status === "disputed"}>
+                {leak.status === "disputed" ? "Disputed" : "Mark disputed"}
+              </button>
+              <button type="button" className="action" onClick={() => setRecordingRefund(true)}>
+                {leak.status === "recovered" ? "Edit recovery" : "Record recovery"}
+              </button>
+            </div>
+          )}
         </div>
       </motion.div>
     </motion.div>
