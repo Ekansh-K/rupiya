@@ -1,7 +1,7 @@
 {
-  "name": "Rupiya (रुपया) — Active Indian Money-Leak Auditor",
+  "name": "Rupiya — Money-Leak Auditor",
   "short_name": "Rupiya",
-  "description": "Catch silent UPI AutoPay traps, quick-commerce convenience taxes, and bill overcharges. Recover cash via RBI/CCPA kits and block impulse buys across 11 Indian languages.",
+  "description": "Catch hidden money leaks, audit bills, and pause impulse spends across 11 Indian languages.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F4F2EC",

@@ -22,7 +22,7 @@
   --ink-secondary: #3F4F45;
   --ink-muted: #68756A;
 
-  /* Earth-Tuned State Semantics (State-only) */
+  /* State-Only Semantic Accents */
   --danger: #B33A2A;
   --danger-bg: #FBF0EE;
   --danger-border: #EFCBC5;
@@ -48,19 +48,9 @@
   --color-ink: var(--ink-primary);
   --color-ink-secondary: var(--ink-secondary);
   --color-ink-muted: var(--ink-muted);
-  --color-forest-parchment: var(--forest-parchment);
-  --color-forest-sage: var(--forest-sage);
-  --color-forest-moss: var(--forest-moss);
-  --color-forest-deep: var(--forest-deep);
-  --color-forest-pine: var(--forest-pine);
-  --color-forest-obsidian: var(--forest-obsidian);
-  --color-danger: var(--danger);
-  --color-safe: var(--safe);
-  --color-warn: var(--warn);
-  --color-prism: var(--prism);
   --font-display: var(--font-fraunces);
   --font-sans: var(--font-jakarta);
-  --font-mono: var(--font-jetbrains);
+  --font-mono: var(--font-jakarta);
 }
 
 * {
@@ -71,37 +61,30 @@ html,
 body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: var(--font-jakarta), var(--font-devanagari), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Editorial optical serif for Rupiya brand, page titles, and hero verdict numbers */
+/* Font 2 (Strict Purpose): Brand wordmark, H1 page titles, and primary hero ₹ figure ONLY */
 .font-display {
   font-family: var(--font-fraunces), Georgia, serif;
-  font-variation-settings: "SOFT" 40, "WONK" 0;
+  font-variation-settings: "SOFT" 30, "WONK" 0;
 }
 
-.font-devanagari {
-  font-family: var(--font-devanagari), var(--font-jakarta), sans-serif;
-}
-
-/* Precision tabular figures for every currency, percent, and probability readout */
+/* Aligned tabular numerals using Plus Jakarta Sans — no extra monospace font needed */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Editorial card surface with subtle warm parchment depth */
 .editorial-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(22, 34, 27, 0.035);
 }
 
-/* Deep Forest dark surface card for hero verdict / mobile focus moments */
 .forest-dark-card {
   background: linear-gradient(160deg, #22352B 0%, #16221B 100%);
   border: 1px solid #344E41;
@@ -109,15 +92,13 @@ body {
   border-radius: 16px;
 }
 
-/* Mobile PWA safe area padding for sticky bottom bar */
 .pb-safe {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 
-/* Refined thin scrollbars in muted sage-stone */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -127,8 +108,4 @@ body {
 ::-webkit-scrollbar-thumb {
   background: #C7C6BC;
   border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #A3B18A;
 }
