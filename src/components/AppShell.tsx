@@ -4,8 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ChevronDown,
   Check,
+  ChevronDown,
   Languages,
   LayoutGrid,
   ScanLine,
@@ -17,38 +17,13 @@ import { getUiText } from "@/lib/i18n";
 import { formatINR } from "@/lib/finance";
 import { SUPPORTED_LANGUAGES, type IndianLanguageCode } from "@/types/chupkese";
 import { RecoveryDrawer } from "@/components/RecoveryDrawer";
+import { RupiyaLogo } from "@/components/RupiyaLogo";
 
 export interface AppShellProps {
   title: string;
   subtitle?: string;
   rightAction?: React.ReactNode;
   children: React.ReactNode;
-}
-
-function BrandMark({ size = 28 }: { size?: number }) {
-  return (
-    <span
-      className="inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[#141413] text-[#FAF9F6]"
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      <svg
-        width={Math.round(size * 0.58)}
-        height={Math.round(size * 0.58)}
-        viewBox="0 0 18 18"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          d="M4 4.25H13.5M4 7.75H13.5M7.25 4.25C9.5 4.25 10.75 5.4 10.75 7.4C10.75 9.5 9.25 10.75 6.75 10.75H4.5L11.5 15"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </span>
-  );
 }
 
 export function AppShell({
@@ -58,12 +33,8 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname() ?? "/";
-  const {
-    language,
-    setLanguage,
-    totalMoneyRescuedInr,
-    openLeaksCount,
-  } = useChupkeSe();
+  const { language, setLanguage, totalMoneyRescuedInr, openLeaksCount } =
+    useChupkeSe();
 
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
@@ -135,19 +106,28 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#141413]">
-      {/* Desktop Left Navigation Rail */}
-      <aside className="hidden md:flex md:flex-col fixed inset-y-0 left-0 z-30 w-[240px] border-r border-[#E6E3DC] bg-[#FAF9F6]">
-        {/* Minimalist Brand Header */}
-        <div className="px-5 pt-5 pb-4 border-b border-[#E6E3DC]">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <BrandMark size={30} />
+    <div className="min-h-screen bg-[#F4F2EC] text-[#16221B]">
+      {/* Desktop Deep Obsidian Pine Left Navigation Rail */}
+      <aside className="hidden md:flex md:flex-col fixed inset-y-0 left-0 z-30 w-[248px] border-r border-[#22352B] bg-[#16221B] text-[#DAD7CD]">
+        {/* Rupiya Brand Header */}
+        <div className="px-5 pt-5 pb-4 border-b border-[#22352B]">
+          <Link href="/" className="flex items-center gap-3 group">
+            <RupiyaLogo
+              variant="crest"
+              size={34}
+              className="shrink-0 ring-1 ring-[#344E41] rounded-[9px]"
+            />
             <div className="min-w-0">
-              <div className="text-[15px] font-semibold tracking-[-0.02em] text-[#141413] leading-tight">
-                ChupkeSe
+              <div className="flex items-baseline gap-1.5 leading-none">
+                <span className="font-display text-[19px] font-semibold tracking-[-0.02em] text-[#F4F2EC]">
+                  Rupiya
+                </span>
+                <span className="font-devanagari text-[14px] font-medium text-[#A3B18A]">
+                  रुपया
+                </span>
               </div>
-              <div className="text-[11px] text-[#8A867D] leading-tight mt-0.5">
-                Money-Leak Auditor
+              <div className="text-[11px] text-[#A3B18A]/75 leading-tight mt-1">
+                Active Money-Leak Auditor
               </div>
             </div>
           </Link>
@@ -155,7 +135,7 @@ export function AppShell({
 
         {/* Navigation Links */}
         <nav aria-label="Primary" className="flex-1 px-3 py-4 overflow-y-auto">
-          <div className="px-2.5 pb-2 text-[10px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+          <div className="px-2.5 pb-2 text-[10px] uppercase tracking-[0.1em] font-medium text-[#A3B18A]/65">
             Audit Workspace
           </div>
           <ul className="space-y-1">
@@ -166,23 +146,23 @@ export function AppShell({
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className={`flex items-center justify-between gap-2.5 rounded-[8px] px-2.5 py-2 text-[13.5px] transition-colors border ${
+                    className={`flex items-center justify-between gap-2.5 rounded-[10px] px-3 py-2.5 text-[13.5px] transition-colors border ${
                       active
-                        ? "bg-white border-[#E6E3DC] text-[#141413] font-medium shadow-[0_1px_2px_rgba(20,20,19,0.03)]"
-                        : "border-transparent text-[#56534D] hover:text-[#141413] hover:bg-[#F3F1EC]"
+                        ? "bg-[#22352B] border-[#344E41] text-[#F4F2EC] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.2)]"
+                        : "border-transparent text-[#DAD7CD]/80 hover:text-[#F4F2EC] hover:bg-[#22352B]/55"
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
-                          active ? "text-[#141413]" : "text-[#8A867D]"
+                          active ? "text-[#A3B18A]" : "text-[#A3B18A]/65"
                         }`}
-                        strokeWidth={1.5}
+                        strokeWidth={1.6}
                       />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {item.badge !== null && (
-                      <span className="tabular-nums font-mono text-[11px] font-medium px-1.5 py-0.5 rounded-[5px] bg-[#FDF2F0] text-[#C43B2B] border border-[#F5D0CA]">
+                      <span className="tabular-nums font-mono text-[11px] font-medium px-1.5 py-0.5 rounded-[6px] bg-[#B33A2A]/25 text-[#F6B4AA] border border-[#B33A2A]/50">
                         {item.badge}
                       </span>
                     )}
@@ -194,36 +174,36 @@ export function AppShell({
         </nav>
 
         {/* Bottom Rail: Money Rescued + Sarvam AI Stack */}
-        <div className="p-3 space-y-2.5 border-t border-[#E6E3DC]">
-          <div className="rounded-[10px] bg-[#EEF8F4] border border-[#C4E7DB] px-3 py-2.5">
+        <div className="p-3.5 space-y-2.5 border-t border-[#22352B]">
+          <div className="rounded-[12px] bg-[#22352B] border border-[#344E41] px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] uppercase tracking-[0.08em] font-medium text-[#0E7A5F]">
+              <span className="text-[10px] uppercase tracking-[0.09em] font-medium text-[#A3B18A]">
                 {getUiText(language, "kpiMoneyRescued")}
               </span>
               <span
-                className="h-1.5 w-1.5 rounded-full bg-[#0E7A5F]"
+                className="h-1.5 w-1.5 rounded-full bg-[#588157]"
                 aria-hidden="true"
               />
             </div>
-            <div className="mt-1 font-mono tabular-nums text-[19px] font-semibold tracking-[-0.02em] text-[#0E7A5F]">
+            <div className="mt-1 font-display tabular-nums text-[22px] font-semibold tracking-[-0.02em] text-[#F4F2EC] leading-tight">
               {formatINR(totalMoneyRescuedInr)}
             </div>
-            <div className="text-[11px] text-[#0E7A5F]/80 mt-0.5">
+            <div className="text-[11px] text-[#DAD7CD]/70 mt-0.5">
               Leaks plugged &amp; urges skipped
             </div>
           </div>
 
-          <div className="rounded-[8px] bg-[#F3F1EC] border border-[#E6E3DC] px-2.5 py-2">
+          <div className="rounded-[10px] bg-[#1C2C24] border border-[#2B4035] px-3 py-2.5">
             <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[10px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+              <span className="text-[10px] uppercase tracking-[0.09em] font-medium text-[#A3B18A]/85">
                 {getUiText(language, "poweredBySarvam")}
               </span>
               <span
-                className="h-1.5 w-1.5 rounded-full bg-[#2E3A8C]"
+                className="h-1.5 w-1.5 rounded-full bg-[#A3B18A]"
                 aria-hidden="true"
               />
             </div>
-            <p className="mt-1 text-[11px] leading-[1.45] text-[#56534D]">
+            <p className="mt-1 text-[11px] leading-[1.45] text-[#DAD7CD]/70">
               Prism · 105B · Doc AI · Bulbul · Saaras · Dictate · Mayura
             </p>
           </div>
@@ -231,33 +211,42 @@ export function AppShell({
       </aside>
 
       {/* Main Content Shell */}
-      <div className="md:pl-[240px] min-h-screen flex flex-col">
-        {/* Sticky Top Header Bar */}
-        <header className="sticky top-0 z-20 bg-[#FAF9F6]/95 backdrop-blur-xs border-b border-[#E6E3DC]">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            {/* Page Title */}
+      <div className="md:pl-[248px] min-h-screen flex flex-col">
+        {/* Sticky Top Header Bar (Mobile-First Brand Bar + Desktop Page Header) */}
+        <header className="sticky top-0 z-20 bg-[#F4F2EC]/95 backdrop-blur-xs border-b border-[#D8D5CA]">
+          <div className="max-w-[1280px] mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2.5">
+            {/* Left: Mobile Rupiya Crest + Wordmark / Desktop Page Title */}
             <div className="flex items-center gap-2.5 min-w-0">
               <Link
                 href="/"
-                className="md:hidden shrink-0"
-                aria-label="ChupkeSe Home"
+                className="md:hidden flex items-center gap-2 min-w-0 shrink-0"
+                aria-label="Rupiya Home"
               >
-                <BrandMark size={28} />
+                <RupiyaLogo variant="crest" size={28} className="shrink-0" />
+                <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+                  <span className="font-display text-[17px] font-semibold tracking-[-0.02em] text-[#16221B] leading-none">
+                    Rupiya
+                  </span>
+                  <span className="font-devanagari text-[13px] font-medium text-[#588157] leading-none">
+                    रुपया
+                  </span>
+                </span>
               </Link>
-              <div className="min-w-0">
-                <h1 className="text-[16px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#141413] truncate leading-tight">
+
+              <div className="hidden md:block min-w-0">
+                <h1 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-[#16221B] truncate leading-tight">
                   {title}
                 </h1>
                 {subtitle && (
-                  <p className="hidden sm:block text-[12px] text-[#8A867D] truncate mt-0.5">
+                  <p className="text-[12px] text-[#68756A] truncate mt-0.5">
                     {subtitle}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* Right Controls: 10-Language Selector + Action */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* Right Controls: Native 11-Language Switcher + Quick Scan */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <div className="relative" ref={langMenuRef}>
                 <button
                   type="button"
@@ -265,23 +254,23 @@ export function AppShell({
                   aria-haspopup="listbox"
                   aria-expanded={langMenuOpen}
                   aria-label="Select interface language"
-                  className="h-9 px-2.5 sm:px-3 rounded-[8px] bg-white border border-[#E6E3DC] hover:border-[#D3CFC5] text-[13px] text-[#141413] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-9 px-2 sm:px-3 rounded-[9px] bg-[#FDFCF9] border border-[#D8D5CA] hover:border-[#B8C0A8] text-[12.5px] sm:text-[13px] text-[#16221B] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Languages
-                    className="h-3.5 w-3.5 text-[#56534D]"
-                    strokeWidth={1.5}
+                    className="h-3.5 w-3.5 text-[#3A5A40] shrink-0"
+                    strokeWidth={1.6}
                   />
-                  <span className="font-medium leading-none">
+                  <span className="font-medium leading-none max-w-[74px] sm:max-w-none truncate">
                     {currentLang.nativeName}
                   </span>
-                  <span className="hidden lg:inline text-[11px] font-mono text-[#8A867D]">
+                  <span className="hidden lg:inline text-[11px] font-mono text-[#68756A]">
                     {currentLang.shortLabel}
                   </span>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 text-[#8A867D] transition-transform ${
+                    className={`h-3.5 w-3.5 text-[#68756A] transition-transform shrink-0 ${
                       langMenuOpen ? "rotate-180" : ""
                     }`}
-                    strokeWidth={1.5}
+                    strokeWidth={1.6}
                   />
                 </button>
 
@@ -289,9 +278,9 @@ export function AppShell({
                   <div
                     role="listbox"
                     aria-label="Indian Languages"
-                    className="absolute right-0 mt-1.5 w-56 rounded-[10px] bg-white border border-[#E6E3DC] shadow-[0_8px_24px_rgba(20,20,19,0.08)] py-1.5 z-50 max-h-80 overflow-y-auto"
+                    className="absolute right-0 mt-1.5 w-56 rounded-[12px] bg-[#FDFCF9] border border-[#D8D5CA] shadow-[0_12px_32px_rgba(22,34,27,0.12)] py-1.5 z-50 max-h-80 overflow-y-auto"
                   >
-                    <div className="px-3 py-1 text-[10px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+                    <div className="px-3 py-1.5 text-[10px] uppercase tracking-[0.09em] font-medium text-[#68756A]">
                       11 Indian Languages · Sarvam
                     </div>
                     {SUPPORTED_LANGUAGES.map((lang) => {
@@ -305,27 +294,27 @@ export function AppShell({
                           onClick={() => handleSelectLanguage(lang.code)}
                           className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-[13px] transition-colors cursor-pointer ${
                             selected
-                              ? "bg-[#F3F1EC] text-[#141413] font-medium"
-                              : "text-[#56534D] hover:bg-[#FAF9F6] hover:text-[#141413]"
+                              ? "bg-[#E9E6DD] text-[#16221B] font-medium"
+                              : "text-[#3F4F45] hover:bg-[#F4F2EC] hover:text-[#16221B]"
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
-                            <span className="w-6 text-center font-mono text-[11px] text-[#8A867D] bg-[#FAF9F6] border border-[#E6E3DC] rounded-[4px] py-0.5 shrink-0">
+                            <span className="w-6 text-center font-mono text-[11px] text-[#68756A] bg-[#F4F2EC] border border-[#D8D5CA] rounded-[5px] py-0.5 shrink-0">
                               {lang.shortLabel}
                             </span>
                             <span className="truncate">
-                              <span className="text-[#141413]">
+                              <span className="text-[#16221B]">
                                 {lang.nativeName}
                               </span>{" "}
-                              <span className="text-[11.5px] text-[#8A867D]">
+                              <span className="text-[11.5px] text-[#68756A]">
                                 {lang.name}
                               </span>
                             </span>
                           </span>
                           {selected && (
                             <Check
-                              className="h-3.5 w-3.5 text-[#141413] shrink-0"
-                              strokeWidth={1.75}
+                              className="h-3.5 w-3.5 text-[#3A5A40] shrink-0"
+                              strokeWidth={2}
                             />
                           )}
                         </button>
@@ -340,10 +329,13 @@ export function AppShell({
               ) : (
                 <Link
                   href="/xray"
-                  className="h-9 px-3 sm:px-3.5 rounded-[8px] bg-[#141413] hover:bg-[#2A2927] text-white text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+                  aria-label={getUiText(language, "ctaScanBill")}
+                  className="h-9 w-9 sm:w-auto sm:px-3.5 rounded-[9px] bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
                 >
-                  <ScanLine className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  <span>{getUiText(language, "ctaScanBill")}</span>
+                  <ScanLine className="h-4 w-4 sm:h-3.5 sm:w-3.5" strokeWidth={1.7} />
+                  <span className="hidden sm:inline">
+                    {getUiText(language, "ctaScanBill")}
+                  </span>
                 </Link>
               )}
             </div>
@@ -351,17 +343,31 @@ export function AppShell({
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 md:pb-10">
+        <main className="flex-1 max-w-[1280px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 md:pb-10">
+          {/* Mobile Page Heading (keeps top bar spacious & zero-wrap at 360px) */}
+          <div className="md:hidden mb-4 flex items-baseline justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#16221B] leading-tight">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="text-[12.5px] text-[#68756A] mt-0.5 leading-snug">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+          </div>
+
           {children}
         </main>
       </div>
 
-      {/* Mobile Sticky Bottom Navigation Bar */}
+      {/* Mobile Docked Deep Obsidian Pine Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E6E3DC] pb-safe"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#16221B] border-t border-[#344E41] shadow-[0_-6px_24px_rgba(22,34,27,0.2)] pb-safe"
       >
-        <div className="grid grid-cols-4 px-2 pt-1.5">
+        <div className="grid grid-cols-4 gap-1 px-2 pt-1.5 min-h-[60px] items-center">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isRouteActive(item.href);
@@ -369,21 +375,30 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-[8px] transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-1 py-1.5 rounded-[10px] border transition-colors ${
                   active
-                    ? "text-[#141413] font-medium bg-[#F3F1EC]"
-                    : "text-[#8A867D] hover:text-[#141413]"
+                    ? "bg-[#22352B] border-[#344E41] text-[#A3B18A] font-medium"
+                    : "border-transparent text-[#DAD7CD]/75 hover:text-[#F4F2EC]"
                 }`}
               >
                 <span className="relative">
-                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.5} />
+                  <Icon
+                    className={`h-[19px] w-[19px] ${
+                      active ? "text-[#A3B18A]" : "text-[#DAD7CD]/75"
+                    }`}
+                    strokeWidth={active ? 1.8 : 1.5}
+                  />
                   {item.badge !== null && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#C43B2B] text-white font-mono tabular-nums text-[10px] leading-4 text-center">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#B33A2A] text-[#FDFCF9] font-mono tabular-nums text-[10px] leading-4 text-center">
                       {item.badge}
                     </span>
                   )}
                 </span>
-                <span className="text-[11px] leading-none truncate max-w-[76px]">
+                <span
+                  className={`text-[10.5px] leading-none truncate max-w-[78px] ${
+                    active ? "text-[#F4F2EC]" : "text-[#DAD7CD]/75"
+                  }`}
+                >
                   {item.mobileLabel}
                 </span>
               </Link>

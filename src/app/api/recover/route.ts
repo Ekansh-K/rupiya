@@ -45,7 +45,7 @@ interface RawRecoveryPayload {
   audioScriptForRehearsal?: unknown;
 }
 
-const RECOVERY_SYSTEM_PROMPT = `You are ChupkeSe's Indian Consumer Rights & RBI Dispute Recovery Specialist.
+const RECOVERY_SYSTEM_PROMPT = `You are Rupiya (रुपया)'s Indian Consumer Rights & RBI Dispute Recovery Specialist.
 Given a detected Indian money leak, produce a legally accurate, immediately actionable Indian Recovery Kit as ONLY a single valid JSON object.
 
 Cite the EXACT relevant Indian regulatory framework:

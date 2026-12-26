@@ -1,20 +1,20 @@
-# ChupkeSe — Active Indian Money-Leak Auditor & Impulse Firewall
+# Rupiya (रुपया) — Active Indian Money-Leak Auditor & Impulse Firewall
 
 > **Track:** Resolution 03 · **Save More Money** (Sarvam AI Year-End Hackathon 2026)  
-> **Tagline:** *Expense trackers show you a sad pie chart after your money is gone. ChupkeSe catches leaks you didn't know existed, fights to recover your cash, and stops impulse buys before you hit Pay — across 11 Indian languages.*
+> **Tagline:** *Expense trackers show you a sad pie chart after your money is gone. Rupiya (रुपया) catches silent leaks you didn't know existed, fights to recover your cash, and stops impulse buys before you hit Pay — across 11 Indian languages.*
 
 ---
 
-## Why ChupkeSe?
+## Why Rupiya (रुपया)?
 
-Most Indian households don't lose ₹5,000–₹15,000/month because they forgot to log a ₹20 chai. They lose it **chupke se** (quietly, behind their back):
+Most Indian households don't lose ₹5,000–₹15,000/month because they forgot to log a ₹20 chai. They lose it quietly behind their back:
 - **₹1 / ₹2 Micro-Tester UPI AutoPay traps** that silently auto-renew at ₹499–₹699/month.
 - **45–53% Quick-Commerce "Convenience Taxes"** buried inside Swiggy, Zomato, Zepto, and Blinkit checkouts (rain surge, handling fee, packaging, platform fee, pre-ticked tips).
 - **Illegal mandatory 10% restaurant service charges** (CCPA violation) & inflated hospital consumables on printed/handwritten bills.
 - **Hidden Credit Card Forex DCC markups, annual fees, & unclaimed 80D medical deductions**.
 - **Late-night FOMO impulse buys** ("50% off, ends tonight!").
 
-ChupkeSe turns passive finance tracking into an **active Indian defense & recovery workstation** — built as a clean, installable **Mobile PWA + Desktop Editorial Dashboard**.
+**Rupiya (रुपया)** turns passive finance tracking into an **active Indian defense & recovery workstation** — crafted in an **Earthy Forest Hues** private-wealth editorial aesthetic as an installable **Android-first Mobile PWA + Desktop Dashboard**.
 
 ---
 
@@ -22,7 +22,7 @@ ChupkeSe turns passive finance tracking into an **active Indian defense & recove
 
 Sarvam AI is at the core of every single workflow — not bolted on:
 
-| Sarvam Product | Model / Endpoint | Exact Role in ChupkeSe |
+| Sarvam Product | Model / Endpoint | Exact Role in Rupiya (रुपया) |
 | :--- | :--- | :--- |
 | **Document AI** (`Sarvam Vision`) | `sarvam-vision-v1` (`/doc-ai/v1/job/parse`) | Parses PDF bank/credit-card statements, checkout screenshots, and **handwritten regional Indian bills**. |
 | **Token Factory** | `gemma4` (`/v2/chat/completions`) | Instant multimodal vision fallback for rapid bill/checkout screenshot OCR. |
@@ -37,7 +37,7 @@ Sarvam AI is at the core of every single workflow — not bolted on:
 
 ## Core Modules
 
-1. **Overview Dashboard (`/`)** — Mercury/Ramp-inspired editorial verdict row (`Monthly Silent Leaks`, `10-Yr 12% SIP Wealth Lost`, `Money Rescued`, `Actionable Leaks`), exception-first Leak Queue with live `Mayura` translation, 48-Hour Cooldown Vault, and Warranty/Return Deadline Countdown.
+1. **Overview Dashboard (`/`)** — Earthy Forest editorial verdict row (`Monthly Silent Leaks`, `10-Yr 12% SIP Wealth Lost`, `Money Rescued`, `Actionable Leaks`), exception-first Leak Queue with live `Mayura` translation, 48-Hour Cooldown Vault, and Warranty/Return Deadline Countdown.
 2. **Leak X-Ray Scanner (`/xray`)** — Upload any PDF statement, checkout screenshot, or handwritten receipt (or paste UPI/bank SMS) — plus **4 One-Click Indian Demo Packs** so anyone can test the entire live pipeline in 5 seconds without uploading personal bank files. Includes a dedicated **Quick-Commerce Convenience Tax X-Ray**.
 3. **Vasooli Recovery Drawer (Global Slide-Over)** — One click on any leak generates a real Indian recovery packet: prefilled `mailto:` dispute email citing **RBI Digital Payments TAT / AutoPay Mandate / CCPA Dark Patterns**, step-by-step **GPay / PhonePe / Paytm UPI AutoPay revocation guide**, **30-day RBI Ombudsman (RB-IOS) & NCH 1915** escalation block, and a **4-step retention call script with live `Bulbul v4` audio rehearsal**.
 4. **Live Voice Impulse Firewall (`/firewall`)** — Speak or type before buying in any of 11 Indian languages. Translates ₹ into **Work Hours**, **Savings Goal Delay**, and **10-Yr SIP Wealth Cost**, scores calibrated **Regret & FOMO probabilities** via `Sarvam Prism`, talks back via **`Bulbul v4 Flash`** in your chosen persona, and lets you park the spend in a **48-Hour Cooldown Vault** to gamify rescuing cash.
@@ -90,7 +90,8 @@ src/
 │   └── family/page.tsx            # Ghar Ka Khata Voice Ledger + Sunday Audio Digest
 ├── components/
 │   ├── AppShell.tsx               # Responsive Desktop Rail + Mobile PWA Bottom Nav + 11-Lang Switcher
-│   └── RecoveryDrawer.tsx         # Global Vasooli Recovery Kit Drawer + Audio Rehearsal
+│   ├── RecoveryDrawer.tsx         # Global Vasooli Recovery Kit Drawer + Audio Rehearsal
+│   └── RupiyaLogo.tsx             # Handcrafted Rupiya (रुपया) botanical ₹ emblem variants
 ├── lib/
 │   ├── sarvam.ts                  # Unified 7-product Sarvam AI client (API key + CLI auth)
 │   ├── finance.ts                 # INR formatting, 12% SIP compounding math, personas

@@ -98,12 +98,12 @@ function formatFileSize(bytes: number): string {
 function getCategoryPillClasses(category: LeakCategory): string {
   const tone = LEAK_CATEGORY_META[category].tone;
   if (tone === "danger") {
-    return "bg-[#FDF2F0] text-[#C43B2B] border-[#F5D0CA]";
+    return "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]";
   }
   if (tone === "warn") {
-    return "bg-[#FEF7EC] text-[#B5670E] border-[#F5DEC0]";
+    return "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]";
   }
-  return "bg-[#F0F2FB] text-[#2E3A8C] border-[#D4DBF5]";
+  return "bg-[#E7F0EE] text-[#284B45] border-[#BFD7D2]";
 }
 
 function getSeverityBadge(severity: PrismLeakScores["severityLabel"]): {
@@ -114,22 +114,22 @@ function getSeverityBadge(severity: PrismLeakScores["severityLabel"]): {
     case "critical":
       return {
         label: "Critical",
-        className: "bg-[#FDF2F0] text-[#C43B2B] border-[#F5D0CA]",
+        className: "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]",
       };
     case "high":
       return {
         label: "High",
-        className: "bg-[#FEF7EC] text-[#B5670E] border-[#F5DEC0]",
+        className: "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]",
       };
     case "medium":
       return {
         label: "Medium",
-        className: "bg-[#F3F1EC] text-[#56534D] border-[#E6E3DC]",
+        className: "bg-[#E9E6DD] text-[#3F4F45] border-[#D8D5CA]",
       };
     default:
       return {
         label: "Low",
-        className: "bg-[#EEF8F4] text-[#0E7A5F] border-[#C4E7DB]",
+        className: "bg-[#EBF2EA] text-[#3A5A40] border-[#C5D7C2]",
       };
   }
 }
@@ -141,19 +141,19 @@ function getStatusBadge(status: LeakStatus): {
   if (status === "recovered") {
     return {
       label: "Recovered",
-      className: "bg-[#EEF8F4] text-[#0E7A5F] border-[#C4E7DB]",
+      className: "bg-[#EBF2EA] text-[#3A5A40] border-[#C5D7C2]",
     };
   }
   if (status === "disputed") {
     return {
       label: "Disputed",
-      className: "bg-[#FEF7EC] text-[#B5670E] border-[#F5DEC0]",
+      className: "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]",
     };
   }
   if (status === "dismissed") {
     return {
       label: "Dismissed",
-      className: "bg-[#F3F1EC] text-[#8A867D] border-[#E6E3DC]",
+      className: "bg-[#E9E6DD] text-[#68756A] border-[#D8D5CA]",
     };
   }
   return null;
@@ -170,14 +170,14 @@ function PrismProbabilityBar({
   return (
     <div className="min-w-0">
       <div className="flex items-center justify-between gap-2 text-[11px] leading-none mb-1.5">
-        <span className="text-[#56534D] truncate">{label}</span>
-        <span className="font-mono tabular-nums font-medium text-[#2E3A8C] shrink-0">
+        <span className="text-[#3F4F45] truncate">{label}</span>
+        <span className="font-mono tabular-nums font-semibold text-[#284B45] shrink-0">
           {pct}%
         </span>
       </div>
-      <div className="h-1.5 w-full rounded-full bg-[#F0F2FB] border border-[#D4DBF5]/70 overflow-hidden">
+      <div className="h-1.5 w-full rounded-full bg-[#E7F0EE] border border-[#BFD7D2]/80 overflow-hidden">
         <div
-          className="h-full rounded-full bg-[#2E3A8C] transition-all duration-300"
+          className="h-full rounded-full bg-[#284B45] transition-all duration-300"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -319,7 +319,6 @@ export default function XRayPage() {
         setLocalResult(data);
         addScanResult(data);
 
-        // Gently scroll results into view on mobile or long viewports
         window.setTimeout(() => {
           resultsSectionRef.current?.scrollIntoView({
             behavior: "smooth",
@@ -411,10 +410,10 @@ export default function XRayPage() {
       rightAction={
         <Link
           href="/"
-          className="h-9 px-3 rounded-[8px] bg-white border border-[#E6E3DC] hover:border-[#D3CFC5] text-[13px] font-medium text-[#141413] inline-flex items-center gap-1.5 transition-colors"
+          className="h-10 sm:h-9 px-3 rounded-[9px] bg-[#FDFCF9] border border-[#D8D5CA] hover:border-[#B8C0A8] text-[13px] font-medium text-[#16221B] inline-flex items-center gap-1.5 transition-colors"
         >
           <span>Overview</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[#56534D]" strokeWidth={1.5} />
+          <ArrowUpRight className="h-3.5 w-3.5 text-[#3F4F45]" strokeWidth={1.6} />
         </Link>
       }
     >
@@ -423,20 +422,20 @@ export default function XRayPage() {
         <section aria-labelledby="demo-packs-heading" className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
-              <div className="text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+              <div className="text-[10.5px] uppercase tracking-[0.09em] font-semibold text-[#68756A]">
                 One-Click Indian Audit Packs
               </div>
               <h2
                 id="demo-packs-heading"
-                className="text-[16px] font-semibold tracking-[-0.02em] text-[#141413] mt-0.5"
+                className="font-display text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-[#16221B] mt-0.5 leading-snug"
               >
-                Test live Sarvam X-Ray on real Indian billing traps
+                Test live Rupiya X-Ray on real Indian billing traps
               </h2>
             </div>
-            <p className="text-[12px] text-[#8A867D]">
+            <p className="text-[12px] text-[#68756A]">
               Loads document text &amp; triggers live{" "}
-              <span className="text-[#56534D] font-medium">105B + Prism</span>{" "}
-              audit in one click
+              <span className="text-[#344E41] font-semibold">105B + Prism</span>{" "}
+              audit in one tap
             </p>
           </div>
 
@@ -447,31 +446,31 @@ export default function XRayPage() {
               return (
                 <div
                   key={pack.id}
-                  className={`bg-white rounded-[12px] border p-4 flex flex-col justify-between gap-3.5 transition-colors ${
+                  className={`bg-[#FDFCF9] rounded-[14px] border p-4 flex flex-col justify-between gap-3.5 transition-colors min-w-0 ${
                     isActivePack
-                      ? "border-[#141413] shadow-[0_1px_3px_rgba(20,20,19,0.06)]"
-                      : "border-[#E6E3DC] hover:border-[#D3CFC5]"
+                      ? "border-[#16221B] ring-1 ring-[#344E41] shadow-[0_2px_8px_rgba(22,34,27,0.07)]"
+                      : "border-[#D8D5CA] hover:border-[#B8C0A8]"
                   }`}
                 >
-                  <div className="space-y-2.5">
+                  <div className="space-y-2.5 min-w-0">
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0">
-                        <h3 className="text-[14px] font-semibold tracking-[-0.015em] text-[#141413] leading-snug">
+                        <h3 className="text-[14.5px] font-semibold tracking-[-0.015em] text-[#16221B] leading-snug">
                           {pack.title}
                         </h3>
-                        <p className="text-[12px] text-[#56534D] mt-1 leading-relaxed">
+                        <p className="text-[12.5px] text-[#3F4F45] mt-1 leading-relaxed">
                           {pack.subtitle}
                         </p>
                       </div>
                       <span
                         className={`shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-[6px] border whitespace-nowrap ${
                           pack.id === "zepto-swiggy-checkout"
-                            ? "bg-[#FDF2F0] text-[#C43B2B] border-[#F5D0CA]"
+                            ? "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]"
                             : pack.id === "hospital-restaurant-bill"
-                              ? "bg-[#FEF7EC] text-[#B5670E] border-[#F5DEC0]"
+                              ? "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]"
                               : pack.id === "upi-sms-alerts"
-                                ? "bg-[#F0F2FB] text-[#2E3A8C] border-[#D4DBF5]"
-                                : "bg-[#F3F1EC] text-[#141413] border-[#E6E3DC]"
+                                ? "bg-[#E7F0EE] text-[#284B45] border-[#BFD7D2]"
+                                : "bg-[#E9E6DD] text-[#16221B] border-[#D8D5CA]"
                         }`}
                       >
                         {pack.badge}
@@ -483,7 +482,7 @@ export default function XRayPage() {
                       {pack.previewHighlights.slice(0, 3).map((highlight) => (
                         <span
                           key={highlight}
-                          className="inline-flex items-center max-w-full rounded-[6px] bg-[#FAF9F6] border border-[#E6E3DC] px-2 py-0.5 text-[11px] text-[#56534D] truncate"
+                          className="inline-flex items-center max-w-full rounded-[6px] bg-[#F4F2EC] border border-[#D8D5CA] px-2 py-0.5 text-[11px] text-[#3F4F45] truncate"
                         >
                           {highlight}
                         </span>
@@ -491,31 +490,31 @@ export default function XRayPage() {
                     </div>
                   </div>
 
-                  <div className="pt-2.5 border-t border-[#E6E3DC] flex items-center justify-between gap-3">
-                    <span className="text-[11px] font-mono text-[#8A867D] truncate">
+                  <div className="pt-3 border-t border-[#D8D5CA] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <span className="text-[11px] font-mono text-[#68756A] truncate">
                       {pack.sourceLabel}
                     </span>
                     <button
                       type="button"
                       disabled={isScanning}
                       onClick={() => handleRunDemoPack(pack)}
-                      className={`shrink-0 h-8 px-3 rounded-[7px] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                      className={`shrink-0 w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3.5 rounded-[9px] text-[13px] sm:text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
                         isActivePack
-                          ? "bg-[#141413] text-[#FAF9F6] hover:bg-[#2A2927]"
-                          : "bg-[#FAF9F6] border border-[#E6E3DC] hover:border-[#141413] text-[#141413]"
+                          ? "bg-[#16221B] text-[#F4F2EC] hover:bg-[#22352B]"
+                          : "bg-[#F4F2EC] border border-[#B8C0A8] hover:border-[#16221B] hover:bg-[#E9E6DD] text-[#16221B]"
                       }`}
                     >
                       {isThisScanning ? (
                         <>
                           <Loader2
                             className="h-3.5 w-3.5 animate-spin"
-                            strokeWidth={1.5}
+                            strokeWidth={1.75}
                           />
                           <span>Auditing...</span>
                         </>
                       ) : (
                         <>
-                          <ScanLine className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <ScanLine className="h-3.5 w-3.5" strokeWidth={1.6} />
                           <span>Run Live X-Ray</span>
                         </>
                       )}
@@ -530,17 +529,17 @@ export default function XRayPage() {
         {/* 2. Unified Input Workbench */}
         <section
           aria-labelledby="workbench-heading"
-          className="bg-white rounded-[12px] border border-[#E6E3DC] p-4 sm:p-5 space-y-4"
+          className="editorial-card p-4 sm:p-5 space-y-4"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2
                 id="workbench-heading"
-                className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413]"
+                className="font-display text-[18px] sm:text-[19px] font-semibold tracking-[-0.02em] text-[#16221B]"
               >
                 Document &amp; SMS Audit Workbench
               </h2>
-              <p className="text-[12px] text-[#8A867D] mt-0.5">
+              <p className="text-[12px] text-[#68756A] mt-0.5">
                 Upload PDFs, checkout screenshots, handwritten clinic bills, or
                 paste bank/UPI alerts
               </p>
@@ -550,53 +549,53 @@ export default function XRayPage() {
             <div
               role="tablist"
               aria-label="Input mode"
-              className="inline-grid grid-cols-2 p-1 rounded-[9px] bg-[#F3F1EC] border border-[#E6E3DC] self-start sm:self-auto"
+              className="grid grid-cols-2 w-full sm:w-auto p-1 rounded-[10px] bg-[#E9E6DD] border border-[#D8D5CA]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === "upload"}
                 onClick={() => setActiveTab("upload")}
-                className={`px-3 py-1.5 rounded-[7px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-[8px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   activeTab === "upload"
-                    ? "bg-white text-[#141413] shadow-[0_1px_2px_rgba(20,20,19,0.05)]"
-                    : "text-[#56534D] hover:text-[#141413]"
+                    ? "bg-[#FDFCF9] text-[#16221B] shadow-[0_1px_2px_rgba(22,34,27,0.06)]"
+                    : "text-[#3F4F45] hover:text-[#16221B]"
                 }`}
               >
-                <Upload className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>Upload PDF / Photo</span>
+                <Upload className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+                <span className="truncate">Upload PDF / Photo</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === "paste"}
                 onClick={() => setActiveTab("paste")}
-                className={`px-3 py-1.5 rounded-[7px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-[8px] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   activeTab === "paste"
-                    ? "bg-white text-[#141413] shadow-[0_1px_2px_rgba(20,20,19,0.05)]"
-                    : "text-[#56534D] hover:text-[#141413]"
+                    ? "bg-[#FDFCF9] text-[#16221B] shadow-[0_1px_2px_rgba(22,34,27,0.06)]"
+                    : "text-[#3F4F45] hover:text-[#16221B]"
                 }`}
               >
-                <FileText className="h-3.5 w-3.5" strokeWidth={1.5} />
-                <span>Paste SMS / Statement Text</span>
+                <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+                <span className="truncate">Paste SMS / Text</span>
               </button>
             </div>
           </div>
 
           {/* Document Type Hint Row */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
             <label
               htmlFor="xray-doc-type"
-              className="text-[11.5px] text-[#56534D] flex items-center gap-2"
+              className="text-[12px] text-[#3F4F45] flex flex-wrap items-center gap-2"
             >
-              <span>Document hint:</span>
+              <span className="shrink-0">Document hint:</span>
               <select
                 id="xray-doc-type"
                 value={docTypeHint}
                 onChange={(e) =>
                   setDocTypeHint(e.target.value as DocTypeHintValue)
                 }
-                className="h-8 rounded-[7px] bg-[#FAF9F6] border border-[#E6E3DC] hover:border-[#D3CFC5] px-2.5 text-[12px] text-[#141413] focus:outline-none focus:border-[#141413]"
+                className="flex-1 sm:flex-none min-h-[40px] sm:min-h-[34px] rounded-[8px] bg-[#F4F2EC] border border-[#D8D5CA] hover:border-[#B8C0A8] px-2.5 text-[12.5px] text-[#16221B] focus:outline-none focus:border-[#344E41]"
               >
                 {DOC_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -605,9 +604,9 @@ export default function XRayPage() {
                 ))}
               </select>
             </label>
-            <div className="text-[11.5px] text-[#8A867D] font-mono tabular-nums">
+            <div className="text-[11.5px] text-[#68756A] font-mono tabular-nums">
               Output language:{" "}
-              <span className="text-[#141413] font-medium">{language}</span>
+              <span className="text-[#16221B] font-semibold">{language}</span>
             </div>
           </div>
 
@@ -630,10 +629,10 @@ export default function XRayPage() {
                 role="button"
                 tabIndex={0}
                 aria-label="Upload financial document file"
-                className={`rounded-[10px] border border-dashed px-4 py-8 text-center transition-colors cursor-pointer ${
+                className={`rounded-[12px] border border-dashed px-4 py-8 text-center transition-colors cursor-pointer ${
                   isDragging
-                    ? "border-[#141413] bg-[#F3F1EC]"
-                    : "border-[#D3CFC5] bg-[#FAF9F6] hover:border-[#141413]"
+                    ? "border-[#344E41] bg-[#EBF2EA]/60"
+                    : "border-[#B8C0A8] bg-[#F4F2EC] hover:border-[#344E41]"
                 }`}
               >
                 <input
@@ -646,13 +645,13 @@ export default function XRayPage() {
                   className="hidden"
                 />
 
-                <div className="mx-auto w-10 h-10 rounded-[9px] bg-white border border-[#E6E3DC] flex items-center justify-center text-[#141413]">
-                  <Upload className="h-4 w-4" strokeWidth={1.5} />
+                <div className="mx-auto w-11 h-11 rounded-[11px] bg-[#FDFCF9] border border-[#D8D5CA] flex items-center justify-center text-[#344E41]">
+                  <Upload className="h-5 w-5" strokeWidth={1.6} />
                 </div>
-                <p className="mt-3 text-[13.5px] font-medium text-[#141413]">
-                  Drop your PDF statement, checkout screenshot, or receipt photo
+                <p className="mt-3 text-[13.5px] font-medium text-[#16221B]">
+                  Tap or drop your PDF statement, checkout screenshot, or receipt
                 </p>
-                <p className="mt-1 text-[12px] text-[#8A867D]">
+                <p className="mt-1 text-[12px] text-[#68756A]">
                   Supports <span className="font-mono">.pdf</span>,{" "}
                   <span className="font-mono">.png</span>,{" "}
                   <span className="font-mono">.jpg</span>,{" "}
@@ -663,17 +662,17 @@ export default function XRayPage() {
               </div>
 
               {selectedFile && (
-                <div className="rounded-[9px] bg-[#F3F1EC] border border-[#E6E3DC] px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div className="rounded-[10px] bg-[#E9E6DD] border border-[#D8D5CA] px-3.5 py-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <FileCheck2
-                      className="h-4 w-4 text-[#0E7A5F] shrink-0"
-                      strokeWidth={1.5}
+                      className="h-4 w-4 text-[#3A5A40] shrink-0"
+                      strokeWidth={1.75}
                     />
                     <div className="min-w-0">
-                      <div className="text-[13px] font-medium text-[#141413] truncate">
+                      <div className="text-[13px] font-medium text-[#16221B] truncate">
                         {selectedFile.name}
                       </div>
-                      <div className="text-[11px] font-mono tabular-nums text-[#8A867D]">
+                      <div className="text-[11px] font-mono tabular-nums text-[#68756A]">
                         {formatFileSize(selectedFile.size)} ·{" "}
                         {selectedFile.type || "Document"}
                       </div>
@@ -686,15 +685,15 @@ export default function XRayPage() {
                       if (fileInputRef.current) fileInputRef.current.value = "";
                     }}
                     aria-label="Remove selected file"
-                    className="h-7 w-7 rounded-[6px] bg-white border border-[#E6E3DC] hover:border-[#D3CFC5] inline-flex items-center justify-center text-[#56534D] hover:text-[#141413] cursor-pointer shrink-0"
+                    className="h-9 w-9 sm:h-7 sm:w-7 rounded-[7px] bg-[#FDFCF9] border border-[#D8D5CA] hover:border-[#B8C0A8] inline-flex items-center justify-center text-[#3F4F45] hover:text-[#16221B] cursor-pointer shrink-0"
                   >
-                    <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <X className="h-3.5 w-3.5" strokeWidth={1.6} />
                   </button>
                 </div>
               )}
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                <p className="text-[11.5px] text-[#8A867D]">
+                <p className="text-[11.5px] text-[#68756A]">
                   Files are parsed via Sarvam Document AI and scored by Sarvam
                   Prism without storing raw credentials.
                 </p>
@@ -702,19 +701,19 @@ export default function XRayPage() {
                   type="button"
                   disabled={!selectedFile || isScanning}
                   onClick={handleUploadSubmit}
-                  className="h-10 px-4 rounded-[8px] bg-[#141413] hover:bg-[#2A2927] text-[#FAF9F6] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-[9px] bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
                 >
                   {isScanning ? (
                     <>
                       <Loader2
                         className="h-4 w-4 animate-spin"
-                        strokeWidth={1.5}
+                        strokeWidth={1.75}
                       />
                       <span>Scanning...</span>
                     </>
                   ) : (
                     <>
-                      <ScanLine className="h-4 w-4" strokeWidth={1.5} />
+                      <ScanLine className="h-4 w-4" strokeWidth={1.6} />
                       <span>Scan with Document AI + Prism</span>
                     </>
                   )}
@@ -724,7 +723,7 @@ export default function XRayPage() {
           ) : (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-mono text-[#8A867D] truncate">
+                <span className="text-[11.5px] font-mono text-[#68756A] truncate">
                   {sourceLabel
                     ? `Loaded source: ${sourceLabel}`
                     : "Paste bank statement lines, checkout bill text, or forwarded UPI SMS"}
@@ -737,7 +736,7 @@ export default function XRayPage() {
                       setSourceLabel("");
                       setActiveDemoId(null);
                     }}
-                    className="text-[11.5px] text-[#56534D] hover:text-[#141413] underline underline-offset-2 cursor-pointer shrink-0"
+                    className="text-[12px] text-[#3F4F45] hover:text-[#16221B] underline underline-offset-2 cursor-pointer shrink-0 py-1"
                   >
                     Clear text
                   </button>
@@ -750,32 +749,32 @@ export default function XRayPage() {
                   setRawText(e.target.value);
                   if (activeDemoId) setActiveDemoId(null);
                 }}
-                rows={8}
+                rows={7}
                 placeholder={`Paste SMS alerts, Swiggy/Zepto bill breakdown, or bank statement lines here...\n\nExample:\n02-Nov UPI/AUTOPAY/FITPULSE-TRIAL Rs.1.00\n09-Nov UPI/AUTOPAY/FITPULSE-PRO-RENEW Rs.499.00`}
-                className="w-full rounded-[10px] bg-[#FAF9F6] border border-[#E6E3DC] focus:border-[#141413] focus:bg-white p-3.5 font-mono text-[12px] leading-relaxed text-[#141413] placeholder:text-[#8A867D] focus:outline-none resize-y"
+                className="w-full rounded-[10px] bg-[#F4F2EC] border border-[#D8D5CA] focus:border-[#344E41] focus:bg-[#FDFCF9] p-3.5 font-mono text-[12px] leading-relaxed text-[#16221B] placeholder:text-[#68756A] focus:outline-none resize-y"
               />
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <span className="text-[11.5px] font-mono tabular-nums text-[#8A867D]">
+                <span className="text-[11.5px] font-mono tabular-nums text-[#68756A]">
                   {rawText.length.toLocaleString("en-IN")} characters ready
                 </span>
                 <button
                   type="button"
                   disabled={!rawText.trim() || isScanning}
                   onClick={handlePasteSubmit}
-                  className="h-10 px-4 rounded-[8px] bg-[#141413] hover:bg-[#2A2927] text-[#FAF9F6] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+                  className="w-full sm:w-auto min-h-[44px] sm:min-h-[40px] px-4 rounded-[9px] bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
                 >
                   {isScanning ? (
                     <>
                       <Loader2
                         className="h-4 w-4 animate-spin"
-                        strokeWidth={1.5}
+                        strokeWidth={1.75}
                       />
                       <span>Running Audit...</span>
                     </>
                   ) : (
                     <>
-                      <ScanLine className="h-4 w-4" strokeWidth={1.5} />
+                      <ScanLine className="h-4 w-4" strokeWidth={1.6} />
                       <span>Run Leak Audit</span>
                     </>
                   )}
@@ -789,23 +788,23 @@ export default function XRayPage() {
         {isScanning && (
           <section
             aria-live="polite"
-            className="bg-white rounded-[12px] border border-[#D4DBF5] p-4 sm:p-5 space-y-4"
+            className="bg-[#FDFCF9] rounded-[14px] border border-[#BFD7D2] p-4 sm:p-5 space-y-4"
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="h-7 w-7 rounded-[7px] bg-[#F0F2FB] border border-[#D4DBF5] inline-flex items-center justify-center text-[#2E3A8C]">
-                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                <span className="h-8 w-8 rounded-[8px] bg-[#E7F0EE] border border-[#BFD7D2] inline-flex items-center justify-center text-[#284B45] shrink-0">
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
                 </span>
                 <div>
-                  <h3 className="text-[14px] font-semibold text-[#141413]">
+                  <h3 className="text-[14px] font-semibold text-[#16221B]">
                     Live Sarvam Pipeline Running
                   </h3>
-                  <p className="text-[12px] text-[#56534D]">
+                  <p className="text-[12px] text-[#3F4F45]">
                     {PIPELINE_STAGES[pipelineStage]?.detail}
                   </p>
                 </div>
               </div>
-              <span className="font-mono tabular-nums text-[12px] px-2.5 py-1 rounded-[6px] bg-[#F0F2FB] text-[#2E3A8C] border border-[#D4DBF5] self-start sm:self-auto">
+              <span className="font-mono tabular-nums text-[12px] px-2.5 py-1 rounded-[7px] bg-[#E7F0EE] text-[#284B45] border border-[#BFD7D2] self-start sm:self-auto">
                 {(elapsedMs / 1000).toFixed(1)}s elapsed
               </span>
             </div>
@@ -817,39 +816,39 @@ export default function XRayPage() {
                 return (
                   <div
                     key={stage.id}
-                    className={`rounded-[9px] border px-3 py-2.5 transition-colors ${
+                    className={`rounded-[10px] border px-3 py-2.5 transition-colors ${
                       isActive
-                        ? "bg-[#F0F2FB] border-[#D4DBF5]"
+                        ? "bg-[#E7F0EE] border-[#BFD7D2]"
                         : isDone
-                          ? "bg-[#EEF8F4] border-[#C4E7DB]"
-                          : "bg-[#FAF9F6] border-[#E6E3DC]"
+                          ? "bg-[#EBF2EA] border-[#C5D7C2]"
+                          : "bg-[#F4F2EC] border-[#D8D5CA]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono tabular-nums text-[10.5px] uppercase tracking-[0.06em] text-[#8A867D]">
+                      <span className="font-mono tabular-nums text-[10.5px] uppercase tracking-[0.06em] text-[#68756A]">
                         0{index + 1}
                       </span>
                       {isDone ? (
                         <CheckCircle2
-                          className="h-3.5 w-3.5 text-[#0E7A5F]"
+                          className="h-3.5 w-3.5 text-[#3A5A40]"
                           strokeWidth={1.75}
                         />
                       ) : isActive ? (
                         <Loader2
-                          className="h-3.5 w-3.5 text-[#2E3A8C] animate-spin"
+                          className="h-3.5 w-3.5 text-[#284B45] animate-spin"
                           strokeWidth={1.75}
                         />
                       ) : (
-                        <span className="h-2 w-2 rounded-full bg-[#D3CFC5]" />
+                        <span className="h-2 w-2 rounded-full bg-[#B8C0A8]" />
                       )}
                     </div>
                     <div
                       className={`mt-1.5 text-[12.5px] font-medium leading-tight ${
                         isActive
-                          ? "text-[#2E3A8C]"
+                          ? "text-[#284B45]"
                           : isDone
-                            ? "text-[#0E7A5F]"
-                            : "text-[#8A867D]"
+                            ? "text-[#3A5A40]"
+                            : "text-[#68756A]"
                       }`}
                     >
                       {stage.label}
@@ -865,18 +864,18 @@ export default function XRayPage() {
         {scanError && !isScanning && (
           <div
             role="alert"
-            className="rounded-[12px] bg-[#FDF2F0] border border-[#F5D0CA] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="rounded-[14px] bg-[#FBF0EE] border border-[#EFCBC5] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-start gap-2.5">
               <AlertCircle
-                className="h-4 w-4 text-[#C43B2B] mt-0.5 shrink-0"
-                strokeWidth={1.5}
+                className="h-4 w-4 text-[#B33A2A] mt-0.5 shrink-0"
+                strokeWidth={1.75}
               />
               <div>
-                <div className="text-[13.5px] font-semibold text-[#C43B2B]">
+                <div className="text-[13.5px] font-semibold text-[#B33A2A]">
                   Audit could not be completed
                 </div>
-                <p className="text-[12.5px] text-[#C43B2B]/90 mt-0.5">
+                <p className="text-[12.5px] text-[#B33A2A]/90 mt-0.5">
                   {scanError}
                 </p>
               </div>
@@ -885,9 +884,9 @@ export default function XRayPage() {
               <button
                 type="button"
                 onClick={handleRetry}
-                className="h-8 px-3 rounded-[7px] bg-white border border-[#F5D0CA] hover:border-[#C43B2B] text-[#C43B2B] text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0"
+                className="w-full sm:w-auto min-h-[42px] sm:min-h-[34px] px-3.5 rounded-[8px] bg-[#FDFCF9] border border-[#EFCBC5] hover:border-[#B33A2A] text-[#B33A2A] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
               >
-                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} />
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} />
                 <span>Retry Scan</span>
               </button>
             )}
@@ -898,24 +897,24 @@ export default function XRayPage() {
         {activeResult ? (
           <div ref={resultsSectionRef} className="space-y-6 scroll-mt-20">
             {/* Top Summary & Telemetry Strip */}
-            <section className="bg-white rounded-[12px] border border-[#E6E3DC] overflow-hidden">
-              <div className="px-4 sm:px-5 py-3.5 border-b border-[#E6E3DC] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#FAF9F6]/60">
+            <section className="editorial-card overflow-hidden">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-[#D8D5CA] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#F4F2EC]/70">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <span className="text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+                  <span className="text-[10.5px] uppercase tracking-[0.08em] font-semibold text-[#68756A]">
                     X-Ray Report
                   </span>
-                  <span className="text-[#D3CFC5]">/</span>
-                  <span className="text-[13px] font-medium text-[#141413] truncate max-w-[260px] sm:max-w-[380px]">
+                  <span className="text-[#B8C0A8]">/</span>
+                  <span className="text-[13px] font-semibold text-[#16221B] truncate max-w-[230px] sm:max-w-[380px]">
                     {activeResult.sourceLabel}
                   </span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-[5px] bg-[#F3F1EC] border border-[#E6E3DC] text-[#56534D]">
+                  <span className="text-[11px] px-2 py-0.5 rounded-[6px] bg-[#E9E6DD] border border-[#D8D5CA] text-[#3F4F45]">
                     {DOC_TYPE_LABELS[activeResult.docType]}
                   </span>
                 </div>
 
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-[6px] bg-[#EEF8F4] text-[#0E7A5F] border border-[#C4E7DB] self-start sm:self-auto hover:bg-[#E2F4EC] transition-colors"
+                  className="inline-flex items-center gap-1.5 text-[11.5px] font-medium px-2.5 py-1 rounded-[7px] bg-[#EBF2EA] text-[#3A5A40] border border-[#C5D7C2] self-start sm:self-auto hover:bg-[#DFEBDD] transition-colors"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Synced to Overview Dashboard</span>
@@ -923,65 +922,65 @@ export default function XRayPage() {
               </div>
 
               {/* 3 Primary KPI Cells */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E6E3DC]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#D8D5CA]">
                 <div className="p-4 sm:p-5">
-                  <div className="text-[11px] uppercase tracking-[0.07em] font-medium text-[#8A867D]">
+                  <div className="text-[11px] uppercase tracking-[0.07em] font-semibold text-[#68756A]">
                     Monthly Leak Found
                   </div>
                   <div className="mt-1.5 flex items-baseline gap-1">
                     <span
-                      className={`font-mono tabular-nums text-[26px] font-semibold tracking-[-0.025em] ${
+                      className={`font-display tabular-nums text-[28px] sm:text-[30px] font-semibold tracking-[-0.025em] leading-none ${
                         activeResult.totalMonthlyLeakInr > 0
-                          ? "text-[#C43B2B]"
-                          : "text-[#0E7A5F]"
+                          ? "text-[#B33A2A]"
+                          : "text-[#3A5A40]"
                       }`}
                     >
                       {formatINR(activeResult.totalMonthlyLeakInr)}
                     </span>
-                    <span className="text-[12.5px] text-[#8A867D] font-mono">
+                    <span className="text-[12.5px] text-[#68756A] font-mono">
                       /mo
                     </span>
                   </div>
-                  <div className="mt-1 text-[12px] text-[#56534D] tabular-nums">
+                  <div className="mt-1.5 text-[12px] text-[#3F4F45] tabular-nums">
                     {formatINR(activeResult.totalMonthlyLeakInr * 12)}/yr
                     recurring drain
                   </div>
                 </div>
 
                 <div className="p-4 sm:p-5">
-                  <div className="text-[11px] uppercase tracking-[0.07em] font-medium text-[#8A867D]">
+                  <div className="text-[11px] uppercase tracking-[0.07em] font-semibold text-[#68756A]">
                     One-Time Recoverable
                   </div>
                   <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="font-mono tabular-nums text-[26px] font-semibold tracking-[-0.025em] text-[#141413]">
+                    <span className="font-display tabular-nums text-[28px] sm:text-[30px] font-semibold tracking-[-0.025em] leading-none text-[#16221B]">
                       {formatINR(activeResult.totalOneTimeRecoverableInr)}
                     </span>
                   </div>
-                  <div className="mt-1 text-[12px] text-[#56534D]">
+                  <div className="mt-1.5 text-[12px] text-[#3F4F45]">
                     Fees, overcharges &amp; unclaimed deductions
                   </div>
                 </div>
 
                 <div className="p-4 sm:p-5">
-                  <div className="text-[11px] uppercase tracking-[0.07em] font-medium text-[#8A867D]">
+                  <div className="text-[11px] uppercase tracking-[0.07em] font-semibold text-[#68756A]">
                     10-Yr SIP Wealth Impact
                   </div>
                   <div className="mt-1.5 flex items-baseline gap-1">
-                    <span className="font-mono tabular-nums text-[26px] font-semibold tracking-[-0.025em] text-[#B5670E]">
+                    <span className="font-display tabular-nums text-[28px] sm:text-[30px] font-semibold tracking-[-0.025em] leading-none text-[#9E5D14]">
                       {formatINR(activeResult.tenYearSipLostInr)}
                     </span>
                   </div>
-                  <div className="mt-1 text-[12px] text-[#56534D]">
+                  <div className="mt-1.5 text-[12px] text-[#3F4F45]">
                     Compounded at 12% Nifty 50 CAGR
                   </div>
                 </div>
               </div>
 
               {/* Subtle Sarvam Product Attribution & Prism Telemetry Footer */}
-              <div className="px-4 sm:px-5 py-3 border-t border-[#E6E3DC] bg-[#FAF9F6] flex flex-wrap items-center justify-between gap-2.5">
+              <div className="px-4 sm:px-5 py-3 border-t border-[#D8D5CA] bg-[#F4F2EC] flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#8A867D] mr-1">
-                    <Cpu className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#68756A] mr-1">
+                    <Cpu className="h-3.5 w-3.5" strokeWidth={1.6} />
                     <span>Sarvam Stack:</span>
                   </span>
                   {activeResult.productsUsed.map((tag) => (
@@ -989,8 +988,8 @@ export default function XRayPage() {
                       key={tag}
                       className={`text-[11px] font-medium px-2 py-0.5 rounded-[5px] border ${
                         tag === "Sarvam Prism"
-                          ? "bg-[#F0F2FB] text-[#2E3A8C] border-[#D4DBF5]"
-                          : "bg-white text-[#56534D] border-[#E6E3DC]"
+                          ? "bg-[#E7F0EE] text-[#284B45] border-[#BFD7D2]"
+                          : "bg-[#FDFCF9] text-[#3F4F45] border-[#D8D5CA]"
                       }`}
                     >
                       {tag}
@@ -1000,12 +999,12 @@ export default function XRayPage() {
 
                 <div className="flex items-center gap-2 text-[11.5px] font-mono tabular-nums">
                   {activeResult.prismLatencyMs > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#F0F2FB] text-[#2E3A8C] border border-[#D4DBF5]">
-                      <Activity className="h-3 w-3" strokeWidth={1.5} />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[#E7F0EE] text-[#284B45] border border-[#BFD7D2]">
+                      <Activity className="h-3 w-3" strokeWidth={1.6} />
                       <span>Prism {activeResult.prismLatencyMs} ms</span>
                     </span>
                   )}
-                  <span className="text-[#8A867D]">
+                  <span className="text-[#68756A]">
                     {activeResult.leaks.length}{" "}
                     {activeResult.leaks.length === 1 ? "leak" : "leaks"} found
                   </span>
@@ -1017,7 +1016,7 @@ export default function XRayPage() {
             {activeResult.convenienceTax && (
               <section
                 aria-labelledby="convenience-tax-heading"
-                className="bg-white rounded-[12px] border border-[#E6E3DC] p-4 sm:p-5 space-y-4"
+                className="editorial-card overflow-hidden"
               >
                 {(() => {
                   const ct = activeResult.convenienceTax;
@@ -1034,19 +1033,20 @@ export default function XRayPage() {
 
                   return (
                     <>
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="inline-flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#C43B2B]">
-                            <Receipt className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      {/* Rich Deep Pine Header */}
+                      <div className="p-4 sm:p-5 bg-gradient-to-br from-[#22352B] to-[#16221B] border-b border-[#344E41] text-[#F4F2EC] flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+                        <div className="space-y-1 min-w-0">
+                          <div className="inline-flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.09em] font-semibold text-[#A3B18A]">
+                            <Receipt className="h-3.5 w-3.5" strokeWidth={1.6} />
                             <span>Convenience Tax X-Ray</span>
                           </div>
                           <h3
                             id="convenience-tax-heading"
-                            className="text-[16px] font-semibold tracking-[-0.02em] text-[#141413]"
+                            className="font-display text-[19px] sm:text-[21px] font-semibold tracking-[-0.02em] text-[#F4F2EC] leading-snug"
                           >
                             {ct.platform}
                           </h3>
-                          <p className="text-[12.5px] text-[#56534D]">
+                          <p className="text-[12.5px] text-[#DAD7CD] leading-relaxed">
                             {darkPatternCount} drip-pricing / dark-pattern{" "}
                             {darkPatternCount === 1 ? "charge" : "charges"}{" "}
                             identified on top of base item price
@@ -1054,106 +1054,110 @@ export default function XRayPage() {
                         </div>
 
                         <div
-                          className={`rounded-[10px] border px-3.5 py-2.5 self-start ${
+                          className={`rounded-[12px] border px-4 py-2.5 self-start sm:self-center shrink-0 ${
                             isSevereTax
-                              ? "bg-[#FDF2F0] border-[#F5D0CA] text-[#C43B2B]"
-                              : "bg-[#FEF7EC] border-[#F5DEC0] text-[#B5670E]"
+                              ? "bg-[#B33A2A]/25 border-[#EFCBC5]/40 text-[#FBF0EE]"
+                              : "bg-[#9E5D14]/25 border-[#EAD4B0]/40 text-[#FAF3E6]"
                           }`}
                         >
-                          <div className="font-mono tabular-nums text-[24px] font-semibold leading-none tracking-[-0.02em]">
+                          <div className="font-display tabular-nums text-[26px] font-semibold leading-none tracking-[-0.02em]">
                             {ct.convenienceTaxPercent.toFixed(1)}%
                           </div>
-                          <div className="text-[11px] font-medium mt-1">
+                          <div className="text-[11px] font-medium mt-1 text-[#DAD7CD]">
                             Convenience Tax
                           </div>
                         </div>
                       </div>
 
-                      {/* Item Subtotal vs Hidden Fees Summary Row */}
-                      <div className="grid grid-cols-3 gap-2.5">
-                        <div className="rounded-[9px] bg-[#FAF9F6] border border-[#E6E3DC] px-3 py-2.5">
-                          <div className="text-[11px] text-[#8A867D]">
-                            Item Subtotal
-                          </div>
-                          <div className="mt-0.5 font-mono tabular-nums text-[16px] font-semibold text-[#141413]">
-                            {formatINR(ct.itemSubtotalInr)}
-                          </div>
-                        </div>
-                        <div className="rounded-[9px] bg-[#FDF2F0] border border-[#F5D0CA] px-3 py-2.5">
-                          <div className="text-[11px] text-[#C43B2B]">
-                            Hidden Fees
-                          </div>
-                          <div className="mt-0.5 font-mono tabular-nums text-[16px] font-semibold text-[#C43B2B]">
-                            +{formatINR(ct.hiddenFeesInr)}
-                          </div>
-                        </div>
-                        <div className="rounded-[9px] bg-[#F3F1EC] border border-[#E6E3DC] px-3 py-2.5">
-                          <div className="text-[11px] text-[#56534D]">
-                            Final Bill
-                          </div>
-                          <div className="mt-0.5 font-mono tabular-nums text-[16px] font-semibold text-[#141413]">
-                            {formatINR(finalBillInr)}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Stacked Proportion Bar */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-[11.5px] font-mono tabular-nums">
-                          <span className="text-[#141413]">
-                            Actual Items ({itemSharePct}%)
-                          </span>
-                          <span className="text-[#C43B2B] font-medium">
-                            Hidden Fees ({feeSharePct}%)
-                          </span>
-                        </div>
-                        <div className="h-3 w-full rounded-[6px] bg-[#F3F1EC] overflow-hidden flex border border-[#E6E3DC]">
-                          <div
-                            className="h-full bg-[#141413] transition-all duration-300"
-                            style={{ width: `${itemSharePct}%` }}
-                          />
-                          <div
-                            className="h-full bg-[#C43B2B] transition-all duration-300"
-                            style={{ width: `${feeSharePct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Line-by-Line Fee Breakdown */}
-                      {ct.feeItems.length > 0 && (
-                        <div className="rounded-[10px] border border-[#E6E3DC] overflow-hidden divide-y divide-[#E6E3DC]">
-                          <div className="px-3.5 py-2 bg-[#FAF9F6] flex items-center justify-between text-[10.5px] uppercase tracking-[0.07em] font-medium text-[#8A867D]">
-                            <span>Fee Line Item</span>
-                            <span>Charge</span>
-                          </div>
-                          {ct.feeItems.map((fee, idx) => (
-                            <div
-                              key={`${fee.label}-${idx}`}
-                              className={`px-3.5 py-2.5 flex items-center justify-between gap-3 ${
-                                fee.isDarkPattern ? "bg-[#FDF2F0]/45" : "bg-white"
-                              }`}
-                            >
-                              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                                <span className="text-[13px] text-[#141413] font-medium">
-                                  {fee.label}
-                                </span>
-                                {fee.isDarkPattern && (
-                                  <span className="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-[5px] bg-[#FDF2F0] text-[#C43B2B] border border-[#F5D0CA]">
-                                    <AlertTriangle
-                                      className="h-3 w-3"
-                                      strokeWidth={1.5}
-                                    />
-                                    <span>Dark Pattern</span>
-                                  </span>
-                                )}
-                              </div>
-                              <span className="font-mono tabular-nums text-[13px] font-semibold text-[#C43B2B] shrink-0">
-                                +{formatINR(fee.amountInr)}
-                              </span>
+                      <div className="p-4 sm:p-5 space-y-4">
+                        {/* Item Subtotal vs Hidden Fees Summary Row — Zero overflow on 360px */}
+                        <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+                          <div className="rounded-[10px] bg-[#EBF2EA]/70 border border-[#C5D7C2] px-2.5 sm:px-3.5 py-2.5 min-w-0">
+                            <div className="text-[10.5px] sm:text-[11px] text-[#3A5A40] font-medium truncate">
+                              Item Subtotal
                             </div>
-                          ))}
+                            <div className="mt-0.5 font-display tabular-nums text-[15px] sm:text-[18px] font-semibold text-[#16221B] truncate">
+                              {formatINR(ct.itemSubtotalInr)}
+                            </div>
+                          </div>
+                          <div className="rounded-[10px] bg-[#FBF0EE] border border-[#EFCBC5] px-2.5 sm:px-3.5 py-2.5 min-w-0">
+                            <div className="text-[10.5px] sm:text-[11px] text-[#B33A2A] font-medium truncate">
+                              Hidden Fees
+                            </div>
+                            <div className="mt-0.5 font-display tabular-nums text-[15px] sm:text-[18px] font-semibold text-[#B33A2A] truncate">
+                              +{formatINR(ct.hiddenFeesInr)}
+                            </div>
+                          </div>
+                          <div className="rounded-[10px] bg-[#E9E6DD] border border-[#D8D5CA] px-2.5 sm:px-3.5 py-2.5 min-w-0">
+                            <div className="text-[10.5px] sm:text-[11px] text-[#3F4F45] font-medium truncate">
+                              Final Bill
+                            </div>
+                            <div className="mt-0.5 font-display tabular-nums text-[15px] sm:text-[18px] font-semibold text-[#16221B] truncate">
+                              {formatINR(finalBillInr)}
+                            </div>
+                          </div>
                         </div>
-                      )}
+
+                        {/* Crisp Forest vs Danger Proportion Bar */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-[11.5px] font-mono tabular-nums">
+                            <span className="text-[#3A5A40] font-medium truncate">
+                              Actual Items ({itemSharePct}%)
+                            </span>
+                            <span className="text-[#B33A2A] font-semibold shrink-0">
+                              Hidden Fees ({feeSharePct}%)
+                            </span>
+                          </div>
+                          <div className="h-3.5 w-full rounded-[7px] bg-[#E9E6DD] overflow-hidden flex border border-[#D8D5CA]">
+                            <div
+                              className="h-full bg-[#3A5A40] transition-all duration-300"
+                              style={{ width: `${itemSharePct}%` }}
+                            />
+                            <div
+                              className="h-full bg-[#B33A2A] transition-all duration-300"
+                              style={{ width: `${feeSharePct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Line-by-Line Fee Breakdown */}
+                        {ct.feeItems.length > 0 && (
+                          <div className="rounded-[10px] border border-[#D8D5CA] overflow-hidden divide-y divide-[#D8D5CA]">
+                            <div className="px-3.5 py-2 bg-[#F4F2EC] flex items-center justify-between text-[10.5px] uppercase tracking-[0.07em] font-semibold text-[#68756A]">
+                              <span>Fee Line Item</span>
+                              <span>Charge</span>
+                            </div>
+                            {ct.feeItems.map((fee, idx) => (
+                              <div
+                                key={`${fee.label}-${idx}`}
+                                className={`px-3.5 py-2.5 flex items-center justify-between gap-3 ${
+                                  fee.isDarkPattern
+                                    ? "bg-[#FBF0EE]/55"
+                                    : "bg-[#FDFCF9]"
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                  <span className="text-[13px] text-[#16221B] font-medium break-words">
+                                    {fee.label}
+                                  </span>
+                                  {fee.isDarkPattern && (
+                                    <span className="inline-flex items-center gap-1 text-[10.5px] font-medium px-2 py-0.5 rounded-[5px] bg-[#FBF0EE] text-[#B33A2A] border border-[#EFCBC5]">
+                                      <AlertTriangle
+                                        className="h-3 w-3"
+                                        strokeWidth={1.6}
+                                      />
+                                      <span>Dark Pattern</span>
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="font-mono tabular-nums text-[13px] font-semibold text-[#B33A2A] shrink-0">
+                                  +{formatINR(fee.amountInr)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </>
                   );
                 })()}
@@ -1166,29 +1170,29 @@ export default function XRayPage() {
                 <div>
                   <h3
                     id="detected-leaks-heading"
-                    className="text-[15.5px] font-semibold tracking-[-0.02em] text-[#141413]"
+                    className="font-display text-[19px] sm:text-[20px] font-semibold tracking-[-0.02em] text-[#16221B]"
                   >
                     Detected Leaks Queue
                   </h3>
-                  <p className="text-[12px] text-[#8A867D] mt-0.5">
+                  <p className="text-[12px] text-[#68756A] mt-0.5">
                     Every finding is scored by Sarvam Prism with verbatim
-                    document evidence and 1-click recovery kit
+                    document evidence and 1-tap recovery kit
                   </p>
                 </div>
-                <span className="font-mono tabular-nums text-[12px] px-2.5 py-1 rounded-[6px] bg-white border border-[#E6E3DC] text-[#56534D] shrink-0">
+                <span className="font-mono tabular-nums text-[12px] px-2.5 py-1 rounded-[7px] bg-[#FDFCF9] border border-[#D8D5CA] text-[#3F4F45] shrink-0">
                   {activeResult.leaks.length} detected
                 </span>
               </div>
 
               {activeResult.leaks.length === 0 ? (
-                <div className="bg-white rounded-[12px] border border-[#C4E7DB] p-6 text-center space-y-2">
-                  <div className="mx-auto w-9 h-9 rounded-[9px] bg-[#EEF8F4] text-[#0E7A5F] inline-flex items-center justify-center">
-                    <ShieldCheck className="h-5 w-5" strokeWidth={1.5} />
+                <div className="bg-[#FDFCF9] rounded-[14px] border border-[#C5D7C2] p-6 text-center space-y-2">
+                  <div className="mx-auto w-10 h-10 rounded-[10px] bg-[#EBF2EA] text-[#3A5A40] inline-flex items-center justify-center">
+                    <ShieldCheck className="h-5 w-5" strokeWidth={1.6} />
                   </div>
-                  <div className="text-[14px] font-semibold text-[#141413]">
+                  <div className="font-display text-[16px] font-semibold text-[#16221B]">
                     No hidden money leaks detected
                   </div>
-                  <p className="text-[12.5px] text-[#56534D] max-w-md mx-auto">
+                  <p className="text-[12.5px] text-[#3F4F45] max-w-md mx-auto">
                     Sarvam 105B and Prism audited this document and found no
                     suspicious AutoPay traps, dark-pattern fees, or billing
                     overcharges.
@@ -1208,7 +1212,7 @@ export default function XRayPage() {
                     return (
                       <article
                         key={liveLeak.id}
-                        className="bg-white rounded-[12px] border border-[#E6E3DC] hover:border-[#D3CFC5] transition-colors p-4 sm:p-5"
+                        className="editorial-card hover:border-[#B8C0A8] transition-colors p-4 sm:p-5"
                       >
                         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                           {/* Left Main Audit Detail */}
@@ -1234,11 +1238,11 @@ export default function XRayPage() {
                                   {statusBadge.label}
                                 </span>
                               )}
-                              <span className="text-[11.5px] text-[#8A867D] ml-0.5">
+                              <span className="text-[11.5px] text-[#68756A] ml-0.5">
                                 {liveLeak.merchant}
                               </span>
                               {liveLeak.transactionRef && (
-                                <span className="font-mono text-[11px] text-[#8A867D] bg-[#FAF9F6] border border-[#E6E3DC] px-1.5 py-0.5 rounded-[4px]">
+                                <span className="font-mono text-[11px] text-[#68756A] bg-[#F4F2EC] border border-[#D8D5CA] px-1.5 py-0.5 rounded-[4px]">
                                   Ref: {liveLeak.transactionRef}
                                 </span>
                               )}
@@ -1246,32 +1250,32 @@ export default function XRayPage() {
 
                             {/* Title & Summary */}
                             <div>
-                              <h4 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413] leading-snug">
+                              <h4 className="text-[15.5px] font-semibold tracking-[-0.015em] text-[#16221B] leading-snug">
                                 {liveLeak.title}
                               </h4>
-                              <p className="mt-1 text-[13px] text-[#56534D] leading-relaxed">
+                              <p className="mt-1 text-[13px] text-[#3F4F45] leading-relaxed">
                                 {liveLeak.summary}
                               </p>
                             </div>
 
                             {/* Verbatim Evidence Quote */}
-                            <div className="rounded-[8px] bg-[#F3F1EC] border border-[#E6E3DC] px-3 py-2">
-                              <div className="text-[10px] uppercase tracking-[0.07em] font-medium text-[#8A867D] mb-0.5">
+                            <div className="rounded-[9px] bg-[#E9E6DD] border border-[#D8D5CA] px-3 py-2.5">
+                              <div className="text-[10px] uppercase tracking-[0.07em] font-semibold text-[#68756A] mb-0.5">
                                 Verbatim Evidence
                               </div>
-                              <p className="font-mono text-[11.5px] text-[#141413] leading-relaxed break-words">
+                              <p className="font-mono text-[11.5px] text-[#16221B] leading-relaxed break-words">
                                 &ldquo;{liveLeak.evidenceSnippet}&rdquo;
                               </p>
                             </div>
 
                             {/* Indian Rule Hint */}
-                            <div className="flex items-start gap-2 text-[12px] text-[#56534D]">
+                            <div className="flex items-start gap-2 text-[12px] text-[#3F4F45]">
                               <Landmark
-                                className="h-3.5 w-3.5 text-[#2E3A8C] mt-0.5 shrink-0"
-                                strokeWidth={1.5}
+                                className="h-3.5 w-3.5 text-[#284B45] mt-0.5 shrink-0"
+                                strokeWidth={1.6}
                               />
                               <span>
-                                <span className="font-medium text-[#141413]">
+                                <span className="font-semibold text-[#16221B]">
                                   Indian Consumer Rule:{" "}
                                 </span>
                                 {liveLeak.indianRuleHint}
@@ -1279,7 +1283,7 @@ export default function XRayPage() {
                             </div>
 
                             {/* 3 Micro Prism Calibrated Probability Bars */}
-                            <div className="pt-2 border-t border-[#E6E3DC] grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="pt-2.5 border-t border-[#D8D5CA] grid grid-cols-1 sm:grid-cols-3 gap-3">
                               <PrismProbabilityBar
                                 label="Prism Leak Confidence"
                                 value={liveLeak.prism.isLeakProb}
@@ -1295,25 +1299,27 @@ export default function XRayPage() {
                             </div>
                           </div>
 
-                          {/* Right Financial & Action Column */}
-                          <div className="lg:w-[210px] shrink-0 lg:border-l lg:border-[#E6E3DC] lg:pl-5 pt-3 lg:pt-0 border-t lg:border-t-0 border-[#E6E3DC] flex flex-row lg:flex-col items-center lg:items-end justify-between gap-3">
-                            <div className="text-left lg:text-right">
-                              <div className="text-[11px] uppercase tracking-[0.06em] text-[#8A867D] font-medium">
-                                {liveLeak.isRecurringMonthly
-                                  ? "Recurring Drain"
-                                  : "One-Time Leak"}
-                              </div>
-                              <div className="mt-0.5 flex items-baseline lg:justify-end gap-1">
-                                <span className="font-mono tabular-nums text-[22px] font-semibold tracking-[-0.02em] text-[#C43B2B]">
-                                  {formatINR(liveLeak.amountInr)}
-                                </span>
-                                {liveLeak.isRecurringMonthly && (
-                                  <span className="font-mono text-[12px] text-[#8A867D]">
-                                    /mo
+                          {/* Right Financial & Action Column — Full-Width Tap-Friendly on Mobile */}
+                          <div className="lg:w-[216px] shrink-0 lg:border-l lg:border-[#D8D5CA] lg:pl-5 pt-3.5 lg:pt-0 border-t lg:border-t-0 border-[#D8D5CA] flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-between gap-3">
+                            <div className="flex items-baseline justify-between sm:block text-left lg:text-right">
+                              <div>
+                                <div className="text-[10.5px] uppercase tracking-[0.07em] text-[#68756A] font-semibold">
+                                  {liveLeak.isRecurringMonthly
+                                    ? "Recurring Drain"
+                                    : "One-Time Leak"}
+                                </div>
+                                <div className="mt-0.5 flex items-baseline lg:justify-end gap-1">
+                                  <span className="font-display tabular-nums text-[24px] font-semibold tracking-[-0.02em] text-[#B33A2A] leading-none">
+                                    {formatINR(liveLeak.amountInr)}
                                   </span>
-                                )}
+                                  {liveLeak.isRecurringMonthly && (
+                                    <span className="font-mono text-[12px] text-[#68756A]">
+                                      /mo
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                              <div className="font-mono tabular-nums text-[12px] text-[#56534D] mt-0.5">
+                              <div className="font-mono tabular-nums text-[12px] text-[#3F4F45] sm:mt-1">
                                 {formatINR(liveLeak.annualizedDrainInr)}/yr
                                 impact
                               </div>
@@ -1322,12 +1328,12 @@ export default function XRayPage() {
                             <button
                               type="button"
                               onClick={() => openRecoveryDrawer(liveLeak)}
-                              className="h-9 px-3.5 lg:w-full rounded-[8px] bg-[#141413] hover:bg-[#2A2927] text-[#FAF9F6] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                              className="w-full sm:w-auto lg:w-full min-h-[44px] px-4 rounded-[9px] bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC] text-[13.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
                             >
                               <span>Vasooli Kit</span>
                               <ArrowRight
-                                className="h-3.5 w-3.5"
-                                strokeWidth={1.5}
+                                className="h-4 w-4 text-[#A3B18A]"
+                                strokeWidth={1.75}
                               />
                             </button>
                           </div>
@@ -1343,34 +1349,34 @@ export default function XRayPage() {
             {activeResult.warranties.length > 0 && (
               <section
                 aria-labelledby="warranty-vault-heading"
-                className="bg-white rounded-[12px] border border-[#E6E3DC] overflow-hidden"
+                className="editorial-card overflow-hidden"
               >
-                <div className="px-4 sm:px-5 py-3.5 border-b border-[#E6E3DC] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="px-4 sm:px-5 py-3.5 border-b border-[#D8D5CA] flex items-center justify-between gap-2 bg-[#F4F2EC]/60">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <CalendarClock
-                      className="h-4 w-4 text-[#B5670E]"
-                      strokeWidth={1.5}
+                      className="h-4 w-4 text-[#9E5D14] shrink-0"
+                      strokeWidth={1.6}
                     />
-                    <div>
+                    <div className="min-w-0">
                       <h3
                         id="warranty-vault-heading"
-                        className="text-[14.5px] font-semibold tracking-[-0.015em] text-[#141413]"
+                        className="font-display text-[16.5px] font-semibold tracking-[-0.015em] text-[#16221B]"
                       >
                         Auto-Detected Warranty &amp; Return Vault
                       </h3>
-                      <p className="text-[12px] text-[#8A867D]">
+                      <p className="text-[12px] text-[#68756A]">
                         Return windows and manufacturer warranty deadlines
                         extracted automatically
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono tabular-nums text-[11.5px] px-2 py-0.5 rounded-[5px] bg-[#FAF9F6] border border-[#E6E3DC] text-[#56534D]">
+                  <span className="font-mono tabular-nums text-[11.5px] px-2 py-0.5 rounded-[6px] bg-[#FDFCF9] border border-[#D8D5CA] text-[#3F4F45] shrink-0">
                     {activeResult.warranties.length}{" "}
                     {activeResult.warranties.length === 1 ? "item" : "items"}
                   </span>
                 </div>
 
-                <div className="divide-y divide-[#E6E3DC]">
+                <div className="divide-y divide-[#D8D5CA]">
                   {activeResult.warranties.map((item) => {
                     const hasActiveReturnWindow = item.daysLeftReturn > 0;
                     return (
@@ -1379,16 +1385,16 @@ export default function XRayPage() {
                         className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="min-w-0 space-y-0.5">
-                          <div className="text-[14px] font-semibold text-[#141413] truncate">
+                          <div className="text-[14px] font-semibold text-[#16221B] truncate">
                             {item.productName}
                           </div>
-                          <div className="text-[12px] text-[#56534D] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <div className="text-[12px] text-[#3F4F45] flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span>{item.merchant}</span>
-                            <span className="text-[#D3CFC5]">·</span>
+                            <span className="text-[#B8C0A8]">·</span>
                             <span className="font-mono tabular-nums">
                               Purchased {item.purchaseDate}
                             </span>
-                            <span className="text-[#D3CFC5]">·</span>
+                            <span className="text-[#B8C0A8]">·</span>
                             <span className="font-mono tabular-nums">
                               Warranty till {item.warrantyUntil}
                             </span>
@@ -1396,17 +1402,17 @@ export default function XRayPage() {
                         </div>
 
                         <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                          <span className="font-mono tabular-nums text-[14.5px] font-semibold text-[#141413]">
+                          <span className="font-display tabular-nums text-[16px] font-semibold text-[#16221B]">
                             {formatINR(item.amountInr)}
                           </span>
                           {hasActiveReturnWindow ? (
-                            <span className="font-mono tabular-nums text-[11.5px] font-medium px-2.5 py-1 rounded-[6px] bg-[#FEF7EC] text-[#B5670E] border border-[#F5DEC0]">
+                            <span className="font-mono tabular-nums text-[11.5px] font-medium px-2.5 py-1 rounded-[6px] bg-[#FAF3E6] text-[#9E5D14] border border-[#EAD4B0]">
                               {item.daysLeftReturn}{" "}
                               {item.daysLeftReturn === 1 ? "day" : "days"} left
                               to return
                             </span>
                           ) : (
-                            <span className="font-mono tabular-nums text-[11.5px] font-medium px-2.5 py-1 rounded-[6px] bg-[#EEF8F4] text-[#0E7A5F] border border-[#C4E7DB]">
+                            <span className="font-mono tabular-nums text-[11.5px] font-medium px-2.5 py-1 rounded-[6px] bg-[#EBF2EA] text-[#3A5A40] border border-[#C5D7C2]">
                               Warranty active · {item.warrantyUntil}
                             </span>
                           )}
@@ -1420,15 +1426,15 @@ export default function XRayPage() {
           </div>
         ) : (
           !isScanning && (
-            <section className="rounded-[12px] bg-[#F3F1EC] border border-[#E6E3DC] p-6 text-center space-y-2">
-              <div className="mx-auto w-9 h-9 rounded-[9px] bg-white border border-[#E6E3DC] inline-flex items-center justify-center text-[#56534D]">
-                <ScanLine className="h-4 w-4" strokeWidth={1.5} />
+            <section className="rounded-[14px] bg-[#E9E6DD] border border-[#D8D5CA] p-6 text-center space-y-2">
+              <div className="mx-auto w-10 h-10 rounded-[10px] bg-[#FDFCF9] border border-[#D8D5CA] inline-flex items-center justify-center text-[#344E41]">
+                <ScanLine className="h-4 w-4" strokeWidth={1.6} />
               </div>
-              <h3 className="text-[14px] font-semibold text-[#141413]">
+              <h3 className="font-display text-[16px] font-semibold text-[#16221B]">
                 Ready to run your first forensic X-Ray
               </h3>
-              <p className="text-[12.5px] text-[#56534D] max-w-md mx-auto">
-                Click any one-click Indian demo pack above or upload a PDF bank
+              <p className="text-[12.5px] text-[#3F4F45] max-w-md mx-auto">
+                Tap any one-click Indian demo pack above or upload a PDF bank
                 statement, Swiggy/Zepto checkout screenshot, or clinic bill to
                 surface hidden leaks.
               </p>

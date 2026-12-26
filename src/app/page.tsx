@@ -38,22 +38,22 @@ interface TranslatedLeakCopy {
 function getCategoryBadgeClasses(tone: "danger" | "warn" | "prism"): string {
   switch (tone) {
     case "danger":
-      return "bg-[#FDF2F0] text-[#C43B2B] border-[#F5D0CA]";
+      return "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]";
     case "warn":
-      return "bg-[#FEF7EC] text-[#B5670E] border-[#F5DEC0]";
+      return "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]";
     case "prism":
-      return "bg-[#F0F2FB] text-[#2E3A8C] border-[#D4DBF5]";
+      return "bg-[#E7F0EE] text-[#284B45] border-[#BFD7D2]";
   }
 }
 
 function getStatusPillClasses(status: LeakStatus): string {
   switch (status) {
     case "recovered":
-      return "bg-[#EEF8F4] text-[#0E7A5F] border-[#C4E7DB]";
+      return "bg-[#EBF2EA] text-[#3A5A40] border-[#C5D7C2]";
     case "disputed":
-      return "bg-[#FEF7EC] text-[#B5670E] border-[#F5DEC0]";
+      return "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]";
     default:
-      return "bg-[#F3F1EC] text-[#56534D] border-[#E6E3DC]";
+      return "bg-[#E9E6DD] text-[#3F4F45] border-[#D8D5CA]";
   }
 }
 
@@ -117,12 +117,24 @@ export default function OverviewPage() {
     [cooldowns]
   );
 
+  const coolingTotalInr = useMemo(
+    () => coolingItems.reduce((sum, item) => sum + item.priceInr, 0),
+    [coolingItems]
+  );
+
   const rescuedCooldownsCount = useMemo(
     () => cooldowns.filter((item) => item.status === "rescued").length,
     [cooldowns]
   );
 
-  // Breakdown of active (open/disputed) leaks across 3 clean editorial buckets
+  const soonestReturnDays = useMemo(() => {
+    const activeReturns = warranties
+      .map((w) => w.daysLeftReturn)
+      .filter((d) => d > 0);
+    return activeReturns.length > 0 ? Math.min(...activeReturns) : null;
+  }, [warranties]);
+
+  // Breakdown of active (open/disputed) leaks across 3 clean earth-toned buckets
   const leakBreakdown = useMemo(() => {
     const activeLeaks = leaks.filter(
       (l) => l.status === "open" || l.status === "disputed"
@@ -164,21 +176,21 @@ export default function OverviewPage() {
           label: "AutoPay & Zombie Subs",
           amount: autopayAndSubs,
           pct: Math.round((autopayAndSubs / total) * 100),
-          color: "#C43B2B",
+          color: "#B33A2A",
         },
         {
           id: "dark_patterns",
           label: "Dark Patterns & Overcharges",
           amount: darkPatternsAndBills,
           pct: Math.round((darkPatternsAndBills / total) * 100),
-          color: "#B5670E",
+          color: "#9E5D14",
         },
         {
           id: "cards",
           label: "Card Fees & Unclaimed",
           amount: cardFeesAndUnclaimed,
           pct: Math.round((cardFeesAndUnclaimed / total) * 100),
-          color: "#2E3A8C",
+          color: "#3A5A40",
         },
       ],
     };
@@ -265,160 +277,208 @@ export default function OverviewPage() {
       title={getUiText(language, "navOverview")}
       subtitle={getUiText(language, "verdictHeadline")}
     >
-      {/* Row 1 — Verdict Row (4 Editorial KPI Cards) */}
-      <section
-        aria-label="Financial Verdict Summary"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
-      >
-        {/* KPI 1: Monthly Silent Leaks */}
-        <div className="editorial-card p-4 sm:p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
-              {getUiText(language, "kpiMonthlyLeaks")}
-            </span>
-            <span
-              className="h-2 w-2 rounded-full bg-[#C43B2B] shrink-0"
-              aria-hidden="true"
-            />
-          </div>
-          <div className="mt-3">
-            <div className="font-mono tabular-nums text-[22px] sm:text-[26px] font-semibold tracking-[-0.03em] text-[#141413] leading-none">
-              {formatINR(totalMonthlyLeaksInr)}
-              <span className="text-[13px] font-normal text-[#8A867D] ml-0.5">
-                /mo
+      {/* Row 1 — Deep Forest Dark Verdict Hero Card */}
+      <section aria-label="Rupiya Financial Verdict">
+        <div className="forest-dark-card relative overflow-hidden p-5 sm:p-6 lg:p-7">
+          {/* Subtle Botanical Canopy Glow */}
+          <div
+            className="pointer-events-none absolute -top-24 -right-20 h-64 w-64 rounded-full bg-[#588157]/15 blur-3xl"
+            aria-hidden="true"
+          />
+
+          {/* Top Eyebrow + Inline Money Rescued Sage Badge */}
+          <div className="relative flex flex-wrap items-center justify-between gap-2.5">
+            <div className="inline-flex items-center gap-2">
+              <span
+                className="h-2 w-2 rounded-full bg-[#A3B18A]"
+                aria-hidden="true"
+              />
+              <span className="text-[10.5px] uppercase tracking-[0.11em] font-medium text-[#A3B18A]">
+                Rupiya{" "}
+                <span className="font-devanagari normal-case tracking-normal text-[11.5px] text-[#DAD7CD]">
+                  रुपया
+                </span>{" "}
+                · Active Audit Verdict
               </span>
             </div>
-            <p className="mt-2 font-mono tabular-nums text-[12px] text-[#8A867D]">
-              {formatINR(totalMonthlyLeaksInr * 12)}/yr silent drain
-            </p>
-          </div>
-        </div>
 
-        {/* KPI 2: 10-Yr SIP Wealth Lost */}
-        <div className="editorial-card p-4 sm:p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
-              {getUiText(language, "kpiSipLost")}
-            </span>
-            <TrendingUp
-              className="h-3.5 w-3.5 text-[#C43B2B] shrink-0"
-              strokeWidth={1.5}
-            />
-          </div>
-          <div className="mt-3">
-            <div className="font-mono tabular-nums text-[22px] sm:text-[26px] font-semibold tracking-[-0.03em] text-[#C43B2B] leading-none">
-              {formatINRCompact(tenYearSipLostInr)}
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#3A5A40]/45 border border-[#588157]/70 px-3 py-1">
+              <span className="text-[11px] font-medium text-[#DAD7CD]">
+                {getUiText(language, "kpiMoneyRescued")}
+              </span>
+              <span className="font-mono tabular-nums text-[12.5px] font-semibold text-[#F4F2EC]">
+                {formatINR(totalMoneyRescuedInr)}
+              </span>
             </div>
-            <p className="mt-2 text-[12px] text-[#8A867D]">
-              If invested in Nifty 50 SIP (12%)
-            </p>
+          </div>
+
+          {/* Hero Dual Verdict Numbers */}
+          <div className="relative mt-5 grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-8 sm:divide-x sm:divide-[#344E41]">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.09em] font-medium text-[#A3B18A]/90">
+                {getUiText(language, "kpiMonthlyLeaks")}
+              </div>
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="font-display tabular-nums text-[34px] sm:text-[42px] font-semibold tracking-[-0.03em] text-[#F4F2EC] leading-none">
+                  {formatINR(totalMonthlyLeaksInr)}
+                </span>
+                <span className="font-mono text-[14px] text-[#A3B18A]">
+                  /mo
+                </span>
+              </div>
+              <p className="mt-2 font-mono tabular-nums text-[12px] text-[#DAD7CD]/75">
+                {formatINR(totalMonthlyLeaksInr * 12)}/yr silent drain ·{" "}
+                {openLeaksCount} open
+              </p>
+            </div>
+
+            <div className="sm:pl-8 pt-4 sm:pt-0 border-t border-[#344E41] sm:border-t-0">
+              <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.09em] font-medium text-[#A3B18A]/90">
+                <TrendingUp
+                  className="h-3.5 w-3.5 text-[#F2B5AA]"
+                  strokeWidth={1.7}
+                />
+                <span>{getUiText(language, "kpiSipLost")}</span>
+              </div>
+              <div className="mt-2 font-display tabular-nums text-[32px] sm:text-[42px] font-semibold tracking-[-0.03em] text-[#F2B5AA] leading-none">
+                {formatINRCompact(tenYearSipLostInr)}
+              </div>
+              <p className="mt-2 text-[12px] text-[#DAD7CD]/75">
+                Compounded Nifty 50 SIP wealth lost @ 12% p.a.
+              </p>
+            </div>
+          </div>
+
+          {/* Mobile-Friendly Quick Action Strip inside Hero */}
+          <div className="relative mt-5 pt-4 border-t border-[#344E41] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <Link
+              href="/xray"
+              className="h-10 sm:h-9 px-4 rounded-[10px] bg-[#DAD7CD] hover:bg-[#EAE7DF] text-[#16221B] text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <ScanLine className="h-4 w-4" strokeWidth={1.75} />
+              <span>{getUiText(language, "ctaScanBill")}</span>
+            </Link>
+            <Link
+              href="/firewall"
+              className="h-10 sm:h-9 px-4 rounded-[10px] bg-[#22352B] hover:bg-[#344E41] border border-[#3A5A40] text-[#F4F2EC] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <ShieldAlert className="h-4 w-4 text-[#A3B18A]" strokeWidth={1.7} />
+              <span>{getUiText(language, "ctaOpenFirewall")}</span>
+            </Link>
           </div>
         </div>
+      </section>
 
-        {/* KPI 3: Money Rescued */}
-        <div className="editorial-card p-4 sm:p-5 flex flex-col justify-between">
+      {/* Row 2 — Clean Hairline Stat Tiles (#FDFCF9) */}
+      <section
+        aria-label="Key Audit Metrics"
+        className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3"
+      >
+        {/* Tile 1: Money Rescued */}
+        <div className="editorial-card p-3.5 sm:p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+            <span className="text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#68756A]">
               {getUiText(language, "kpiMoneyRescued")}
             </span>
             <span
-              className="h-2 w-2 rounded-full bg-[#0E7A5F] shrink-0"
+              className="h-2 w-2 rounded-full bg-[#3A5A40] shrink-0"
               aria-hidden="true"
             />
           </div>
-          <div className="mt-3">
-            <div className="font-mono tabular-nums text-[22px] sm:text-[26px] font-semibold tracking-[-0.03em] text-[#0E7A5F] leading-none">
+          <div className="mt-2.5">
+            <div className="font-mono tabular-nums text-[20px] sm:text-[23px] font-semibold tracking-[-0.02em] text-[#3A5A40] leading-none">
               {formatINR(totalMoneyRescuedInr)}
             </div>
-            <p className="mt-2 tabular-nums text-[12px] text-[#56534D]">
+            <p className="mt-1.5 tabular-nums text-[11.5px] text-[#3F4F45]">
               {counts.recovered} plugged · {rescuedCooldownsCount} skipped
             </p>
           </div>
         </div>
 
-        {/* KPI 4: Actionable Leaks */}
-        <div className="editorial-card p-4 sm:p-5 flex flex-col justify-between">
+        {/* Tile 2: Actionable Leaks */}
+        <div className="editorial-card p-3.5 sm:p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+            <span className="text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#68756A]">
               {getUiText(language, "kpiOpenLeaks")}
             </span>
-            <span className="rounded-[4px] bg-[#F0F2FB] border border-[#D4DBF5] px-1.5 py-0.5 text-[10px] font-mono font-medium text-[#2E3A8C]">
+            <span className="rounded-[5px] bg-[#E7F0EE] border border-[#BFD7D2] px-1.5 py-0.5 text-[9.5px] font-mono font-medium text-[#284B45]">
               PRISM
             </span>
           </div>
-          <div className="mt-3">
-            <div className="font-mono tabular-nums text-[22px] sm:text-[26px] font-semibold tracking-[-0.03em] text-[#141413] leading-none">
+          <div className="mt-2.5">
+            <div className="font-mono tabular-nums text-[20px] sm:text-[23px] font-semibold tracking-[-0.02em] text-[#16221B] leading-none">
               {openLeaksCount}
-              <span className="text-[13px] font-sans font-normal text-[#8A867D] ml-1.5">
+              <span className="text-[12px] font-sans font-normal text-[#68756A] ml-1.5">
                 open
               </span>
             </div>
-            <p className="mt-2 font-mono tabular-nums text-[12px] text-[#8A867D]">
-              +{formatINR(totalOneTimeOpenInr)} one-time recoverable
+            <p className="mt-1.5 font-mono tabular-nums text-[11.5px] text-[#68756A]">
+              +{formatINR(totalOneTimeOpenInr)} one-time
+            </p>
+          </div>
+        </div>
+
+        {/* Tile 3: Cooldown Vault */}
+        <div className="editorial-card p-3.5 sm:p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#68756A]">
+              48h Cooldown
+            </span>
+            <Clock
+              className="h-3.5 w-3.5 text-[#9E5D14] shrink-0"
+              strokeWidth={1.6}
+            />
+          </div>
+          <div className="mt-2.5">
+            <div className="font-mono tabular-nums text-[20px] sm:text-[23px] font-semibold tracking-[-0.02em] text-[#9E5D14] leading-none">
+              {coolingItems.length}
+              <span className="text-[12px] font-sans font-normal text-[#68756A] ml-1.5">
+                paused
+              </span>
+            </div>
+            <p className="mt-1.5 font-mono tabular-nums text-[11.5px] text-[#68756A]">
+              {formatINR(coolingTotalInr)} urge locked
+            </p>
+          </div>
+        </div>
+
+        {/* Tile 4: Return & Warranty Shield */}
+        <div className="editorial-card p-3.5 sm:p-4 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#68756A]">
+              Warranty Vault
+            </span>
+            <ShieldCheck
+              className="h-3.5 w-3.5 text-[#3A5A40] shrink-0"
+              strokeWidth={1.6}
+            />
+          </div>
+          <div className="mt-2.5">
+            <div className="font-mono tabular-nums text-[20px] sm:text-[23px] font-semibold tracking-[-0.02em] text-[#16221B] leading-none">
+              {warranties.length}
+              <span className="text-[12px] font-sans font-normal text-[#68756A] ml-1.5">
+                tracked
+              </span>
+            </div>
+            <p className="mt-1.5 font-mono tabular-nums text-[11.5px] text-[#68756A]">
+              {soonestReturnDays !== null
+                ? `${soonestReturnDays}d soonest return`
+                : "All in warranty"}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Row 2 — Quick Action Bar + Optional Mayura Translation Strip */}
-      <section aria-label="Quick Actions" className="mt-5 space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Link
-            href="/xray"
-            className="editorial-card px-4 py-3.5 flex items-center justify-between gap-3 hover:border-[#D3CFC5] transition-colors group"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="h-9 w-9 shrink-0 rounded-[8px] bg-[#F3F1EC] border border-[#E6E3DC] inline-flex items-center justify-center text-[#141413]">
-                <ScanLine className="h-4 w-4" strokeWidth={1.5} />
-              </span>
-              <div className="min-w-0">
-                <div className="text-[14px] font-semibold text-[#141413] truncate">
-                  Bill &amp; Statement X-Ray
-                </div>
-                <div className="text-[12px] text-[#8A867D] truncate">
-                  Audit bank PDFs, quick-commerce carts &amp; SMS via Doc AI + Prism
-                </div>
-              </div>
-            </div>
-            <ArrowRight
-              className="h-4 w-4 text-[#8A867D] group-hover:text-[#141413] group-hover:translate-x-0.5 transition-all shrink-0"
-              strokeWidth={1.5}
-            />
-          </Link>
-
-          <Link
-            href="/firewall"
-            className="editorial-card px-4 py-3.5 flex items-center justify-between gap-3 hover:border-[#D3CFC5] transition-colors group"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="h-9 w-9 shrink-0 rounded-[8px] bg-[#FEF7EC] border border-[#F5DEC0] inline-flex items-center justify-center text-[#B5670E]">
-                <ShieldAlert className="h-4 w-4" strokeWidth={1.5} />
-              </span>
-              <div className="min-w-0">
-                <div className="text-[14px] font-semibold text-[#141413] truncate">
-                  {getUiText(language, "ctaOpenFirewall")}
-                </div>
-                <div className="text-[12px] text-[#8A867D] truncate">
-                  Talk to Strict Papa, CA Dost, or Didi before buying · Saaras + Bulbul
-                </div>
-              </div>
-            </div>
-            <ArrowRight
-              className="h-4 w-4 text-[#8A867D] group-hover:text-[#141413] group-hover:translate-x-0.5 transition-all shrink-0"
-              strokeWidth={1.5}
-            />
-          </Link>
-        </div>
-
-        {/* 1-Click Mayura Leak Translator when a non-English Indian language is active */}
-        {language !== "en-IN" && (
-          <div className="rounded-[10px] bg-[#F0F2FB] border border-[#D4DBF5] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      {/* Optional 1-Click Mayura Leak Translator when a non-English Indian language is active */}
+      {language !== "en-IN" && (
+        <section className="mt-4">
+          <div className="rounded-[12px] bg-[#E7F0EE] border border-[#BFD7D2] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <Languages
-                className="h-4 w-4 text-[#2E3A8C] shrink-0"
-                strokeWidth={1.5}
+                className="h-4 w-4 text-[#284B45] shrink-0"
+                strokeWidth={1.6}
               />
-              <p className="text-[12.5px] text-[#2E3A8C]">
+              <p className="text-[12.5px] text-[#284B45]">
                 {hasTranslationForCurrentLang && showTranslated
                   ? `Showing leak queue in ${activeLang.nativeName} via Sarvam Mayura.`
                   : `Translate leak titles & evidence summaries live into ${activeLang.nativeName} via Sarvam Mayura.`}
@@ -426,7 +486,7 @@ export default function OverviewPage() {
             </div>
             <div className="flex items-center gap-2">
               {translateError && (
-                <span className="text-[11.5px] text-[#C43B2B]">
+                <span className="text-[11.5px] text-[#B33A2A]">
                   {translateError}
                 </span>
               )}
@@ -434,19 +494,19 @@ export default function OverviewPage() {
                 type="button"
                 onClick={handleTranslateLeaks}
                 disabled={isTranslating}
-                className="h-8 px-3 rounded-[7px] bg-[#2E3A8C] hover:bg-[#232D70] disabled:opacity-60 text-white text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-3 rounded-[8px] bg-[#284B45] hover:bg-[#1E3A35] disabled:opacity-60 text-[#FDFCF9] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 {isTranslating ? (
                   <>
                     <Loader2
                       className="h-3.5 w-3.5 animate-spin"
-                      strokeWidth={1.75}
+                      strokeWidth={1.8}
                     />
                     <span>Translating…</span>
                   </>
                 ) : hasTranslationForCurrentLang ? (
                   <>
-                    <Check className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <Check className="h-3.5 w-3.5" strokeWidth={2} />
                     <span>
                       {showTranslated
                         ? "Show English"
@@ -455,26 +515,26 @@ export default function OverviewPage() {
                   </>
                 ) : (
                   <>
-                    <Languages className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <Languages className="h-3.5 w-3.5" strokeWidth={1.6} />
                     <span>Translate Leaks</span>
                   </>
                 )}
               </button>
             </div>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* Row 3 — Main 12-Col Grid */}
-      <section className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <section className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left (8 cols): Exception-First Leak Queue */}
         <div className="lg:col-span-8 editorial-card overflow-hidden">
-          <div className="px-4 sm:px-5 py-4 border-b border-[#E6E3DC] flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-4 border-b border-[#D8D5CA] flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413]">
+              <h2 className="font-display text-[17px] font-semibold tracking-[-0.015em] text-[#16221B]">
                 {getUiText(language, "leakQueueTitle")}
               </h2>
-              <p className="text-[12px] text-[#8A867D] mt-0.5">
+              <p className="text-[12px] text-[#68756A] mt-0.5">
                 Ranked by Sarvam Prism trap confidence &amp; annualized rupee drain
               </p>
             </div>
@@ -483,7 +543,7 @@ export default function OverviewPage() {
             <div
               role="tablist"
               aria-label="Filter leaks by status"
-              className="inline-flex items-center rounded-[8px] bg-[#F3F1EC] p-0.5 border border-[#E6E3DC]"
+              className="inline-flex items-center rounded-[10px] bg-[#E9E6DD] p-0.5 border border-[#D8D5CA] overflow-x-auto max-w-full"
             >
               {filterTabs.map((tab) => {
                 const active = filter === tab.id;
@@ -494,14 +554,14 @@ export default function OverviewPage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(tab.id)}
-                    className={`px-2.5 py-1 rounded-[6px] text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-[8px] text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       active
-                        ? "bg-white text-[#141413] font-medium shadow-[0_1px_2px_rgba(20,20,19,0.04)]"
-                        : "text-[#56534D] hover:text-[#141413]"
+                        ? "bg-[#FDFCF9] text-[#16221B] font-semibold shadow-[0_1px_2px_rgba(22,34,27,0.06)]"
+                        : "text-[#3F4F45] hover:text-[#16221B]"
                     }`}
                   >
                     <span>{tab.label}</span>
-                    <span className="font-mono tabular-nums text-[11px] text-[#8A867D]">
+                    <span className="font-mono tabular-nums text-[11px] text-[#68756A]">
                       {tab.count}
                     </span>
                   </button>
@@ -512,18 +572,18 @@ export default function OverviewPage() {
 
           {filteredLeaks.length === 0 ? (
             <div className="px-5 py-12 text-center">
-              <div className="mx-auto h-10 w-10 rounded-full bg-[#EEF8F4] border border-[#C4E7DB] inline-flex items-center justify-center text-[#0E7A5F]">
-                <ShieldCheck className="h-5 w-5" strokeWidth={1.5} />
+              <div className="mx-auto h-10 w-10 rounded-full bg-[#EBF2EA] border border-[#C5D7C2] inline-flex items-center justify-center text-[#3A5A40]">
+                <ShieldCheck className="h-5 w-5" strokeWidth={1.6} />
               </div>
-              <p className="mt-3 text-[14px] font-medium text-[#141413]">
+              <p className="mt-3 text-[14px] font-medium text-[#16221B]">
                 No leaks in this view
               </p>
-              <p className="mt-1 text-[12.5px] text-[#8A867D]">
+              <p className="mt-1 text-[12.5px] text-[#68756A]">
                 Switch filter tabs or scan a new bank statement / checkout bill in X-Ray.
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-[#E6E3DC]">
+            <ul className="divide-y divide-[#D8D5CA]">
               {filteredLeaks.map((leak) => {
                 const meta = LEAK_CATEGORY_META[leak.category];
                 const copy = getDisplayCopy(leak);
@@ -535,29 +595,29 @@ export default function OverviewPage() {
                 return (
                   <li
                     key={leak.id}
-                    className="px-4 sm:px-5 py-4 hover:bg-[#FAF9F6]/70 transition-colors"
+                    className="px-4 sm:px-5 py-4 hover:bg-[#F4F2EC]/65 transition-colors"
                   >
                     {/* Top Row: Category + Merchant + Date + Status */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
                         <span
-                          className={`inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[11px] font-medium ${getCategoryBadgeClasses(
+                          className={`inline-flex items-center rounded-[6px] border px-2 py-0.5 text-[11px] font-medium ${getCategoryBadgeClasses(
                             meta.tone
                           )}`}
                         >
                           {meta.shortLabel}
                         </span>
-                        <span className="text-[13px] font-semibold text-[#141413]">
+                        <span className="text-[13px] font-semibold text-[#16221B]">
                           {leak.merchant}
                         </span>
-                        <span className="text-[11.5px] text-[#8A867D] font-mono tabular-nums">
+                        <span className="text-[11.5px] text-[#68756A] font-mono tabular-nums">
                           {leak.detectedDate}
                         </span>
                       </div>
 
                       {leak.status !== "open" && (
                         <span
-                          className={`inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[11px] font-medium capitalize ${getStatusPillClasses(
+                          className={`inline-flex items-center rounded-[6px] border px-2 py-0.5 text-[11px] font-medium capitalize ${getStatusPillClasses(
                             leak.status
                           )}`}
                         >
@@ -568,50 +628,52 @@ export default function OverviewPage() {
 
                     {/* Title, Summary & Monospace Evidence */}
                     <div className="mt-2">
-                      <h3 className="text-[14.5px] font-medium text-[#141413] leading-snug">
+                      <h3 className="text-[15px] font-semibold text-[#16221B] leading-snug">
                         {copy.title}
                       </h3>
-                      <p className="mt-1 text-[13px] text-[#56534D] leading-relaxed">
+                      <p className="mt-1 text-[13px] text-[#3F4F45] leading-relaxed">
                         {copy.summary}
                       </p>
-                      <div className="mt-2 rounded-[6px] bg-[#F3F1EC] border border-[#E6E3DC] px-2.5 py-1.5 font-mono text-[11.5px] text-[#56534D] overflow-x-auto">
+                      <div className="mt-2.5 rounded-[8px] bg-[#E9E6DD]/75 border border-[#D8D5CA] px-3 py-2 font-mono text-[11.5px] text-[#3F4F45] overflow-x-auto">
                         {leak.evidenceSnippet}
                       </div>
                     </div>
 
                     {/* Bottom Strip: Prism Calibrated Probability + Drain + Vasooli CTA */}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="inline-flex items-center gap-2 rounded-[6px] bg-[#F0F2FB] border border-[#D4DBF5] px-2.5 py-1">
-                          <span className="font-mono tabular-nums text-[11.5px] font-medium text-[#2E3A8C]">
+                        <div className="inline-flex items-center gap-2 rounded-[7px] bg-[#E7F0EE] border border-[#BFD7D2] px-2.5 py-1">
+                          <span className="font-mono tabular-nums text-[11.5px] font-medium text-[#284B45]">
                             Prism: {trapPct}% trap
                           </span>
                           <span
-                            className="h-1.5 w-11 rounded-full bg-[#D4DBF5] overflow-hidden inline-block"
+                            className="h-1.5 w-11 rounded-full bg-[#BFD7D2] overflow-hidden inline-block"
                             aria-hidden="true"
                           >
                             <span
-                              className="block h-full rounded-full bg-[#2E3A8C]"
-                              style={{ width: `${Math.min(100, Math.max(8, trapPct))}%` }}
+                              className="block h-full rounded-full bg-[#284B45]"
+                              style={{
+                                width: `${Math.min(100, Math.max(8, trapPct))}%`,
+                              }}
                             />
                           </span>
                         </div>
-                        <span className="hidden sm:inline text-[11.5px] text-[#8A867D] truncate max-w-[240px]">
+                        <span className="hidden sm:inline text-[11.5px] text-[#68756A] truncate max-w-[230px]">
                           {leak.indianRuleHint}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 ml-auto">
-                        <div className="text-right">
+                      <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto sm:ml-auto pt-1 sm:pt-0">
+                        <div className="text-left sm:text-right">
                           <div
-                            className={`font-mono tabular-nums text-[14.5px] font-semibold leading-tight ${
-                              isRecovered ? "text-[#0E7A5F]" : "text-[#C43B2B]"
+                            className={`font-mono tabular-nums text-[15px] font-semibold leading-tight ${
+                              isRecovered ? "text-[#3A5A40]" : "text-[#B33A2A]"
                             }`}
                           >
                             {formatINR(leak.amountInr)}
                             {leak.isRecurringMonthly ? "/mo" : ""}
                           </div>
-                          <div className="font-mono tabular-nums text-[11px] text-[#8A867D]">
+                          <div className="font-mono tabular-nums text-[11px] text-[#68756A]">
                             {leak.isRecurringMonthly
                               ? `${formatINR(leak.annualizedDrainInr)}/yr`
                               : "one-time"}
@@ -621,14 +683,14 @@ export default function OverviewPage() {
                         <button
                           type="button"
                           onClick={() => openRecoveryDrawer(leak)}
-                          className={`h-8 px-3 rounded-[7px] text-[12.5px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                          className={`h-9.5 px-3.5 rounded-[9px] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
                             isRecovered
-                              ? "bg-white border border-[#E6E3DC] text-[#56534D] hover:text-[#141413] hover:bg-[#F3F1EC]"
-                              : "bg-[#141413] hover:bg-[#2A2927] text-white"
+                              ? "bg-[#FDFCF9] border border-[#D8D5CA] text-[#3F4F45] hover:text-[#16221B] hover:bg-[#E9E6DD]"
+                              : "bg-[#16221B] hover:bg-[#22352B] text-[#F4F2EC]"
                           }`}
                         >
                           <span>{getUiText(language, "ctaRecover")}</span>
-                          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+                          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.6} />
                         </button>
                       </div>
                     </div>
@@ -643,16 +705,16 @@ export default function OverviewPage() {
         <div className="lg:col-span-4 space-y-5">
           {/* Card 1: 10-Year Leak-to-SIP Reality Card */}
           <div className="editorial-card p-5">
-            <div className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+            <div className="text-[10.5px] uppercase tracking-[0.09em] font-medium text-[#68756A]">
               10-Year Leak-to-SIP Reality
             </div>
-            <h2 className="mt-1 text-[15px] font-semibold tracking-[-0.015em] text-[#141413]">
+            <h2 className="mt-1 font-display text-[17px] font-semibold tracking-[-0.015em] text-[#16221B]">
               Where silent leaks go
             </h2>
 
-            {/* Minimalist Horizontal Category Breakdown Bar */}
+            {/* Earth-Tuned Category Breakdown Bar */}
             <div
-              className="mt-4 h-2.5 w-full rounded-full overflow-hidden flex bg-[#F3F1EC] gap-[2px]"
+              className="mt-4 h-2.5 w-full rounded-full overflow-hidden flex bg-[#E9E6DD] gap-[2px]"
               role="img"
               aria-label="Annual leak breakdown by category"
             >
@@ -677,17 +739,17 @@ export default function OverviewPage() {
                   key={bucket.id}
                   className="flex items-center justify-between gap-2 text-[12.5px]"
                 >
-                  <span className="flex items-center gap-2 min-w-0 text-[#56534D]">
+                  <span className="flex items-center gap-2 min-w-0 text-[#3F4F45]">
                     <span
-                      className="h-2 w-2 rounded-full shrink-0"
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: bucket.color }}
                       aria-hidden="true"
                     />
                     <span className="truncate">{bucket.label}</span>
                   </span>
-                  <span className="font-mono tabular-nums text-[#141413] shrink-0">
+                  <span className="font-mono tabular-nums text-[#16221B] shrink-0">
                     {formatINR(bucket.amount)}
-                    <span className="text-[#8A867D] ml-1.5 text-[11px]">
+                    <span className="text-[#68756A] ml-1.5 text-[11px]">
                       {bucket.pct}%
                     </span>
                   </span>
@@ -695,16 +757,16 @@ export default function OverviewPage() {
               ))}
             </ul>
 
-            <div className="mt-4 rounded-[8px] bg-[#F3F1EC] border border-[#E6E3DC] p-3">
-              <div className="text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+            <div className="mt-4 rounded-[10px] bg-[#E9E6DD]/80 border border-[#D8D5CA] p-3.5">
+              <div className="text-[10.5px] uppercase tracking-[0.08em] font-medium text-[#68756A]">
                 10-Yr Compounded Wealth Cost @ 12%
               </div>
-              <div className="mt-1 font-mono tabular-nums text-[20px] font-semibold tracking-[-0.02em] text-[#C43B2B]">
+              <div className="mt-1 font-display tabular-nums text-[22px] font-semibold tracking-[-0.02em] text-[#B33A2A]">
                 {formatINR(tenYearSipLostInr)}
               </div>
-              <p className="mt-1 text-[11.5px] text-[#56534D]">
+              <p className="mt-1 text-[11.5px] text-[#3F4F45]">
                 Opportunity cost of{" "}
-                <span className="font-mono tabular-nums font-medium text-[#141413]">
+                <span className="font-mono tabular-nums font-medium text-[#16221B]">
                   {formatINR(totalMonthlyLeaksInr)}/mo
                 </span>{" "}
                 instead of a Nifty 50 SIP.
@@ -717,24 +779,24 @@ export default function OverviewPage() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Clock
-                  className="h-4 w-4 text-[#B5670E]"
-                  strokeWidth={1.5}
+                  className="h-4 w-4 text-[#9E5D14]"
+                  strokeWidth={1.6}
                 />
-                <h2 className="text-[14.5px] font-semibold text-[#141413]">
+                <h2 className="font-display text-[16px] font-semibold text-[#16221B]">
                   {getUiText(language, "cooldownVaultTitle")}
                 </h2>
               </div>
               <Link
                 href="/firewall"
-                className="text-[12px] font-medium text-[#56534D] hover:text-[#141413] inline-flex items-center gap-0.5"
+                className="text-[12px] font-medium text-[#3A5A40] hover:text-[#16221B] inline-flex items-center gap-0.5"
               >
                 <span>Firewall</span>
-                <ArrowRight className="h-3 w-3" strokeWidth={1.5} />
+                <ArrowRight className="h-3 w-3" strokeWidth={1.6} />
               </Link>
             </div>
 
             {coolingItems.length === 0 ? (
-              <div className="mt-3 rounded-[8px] bg-[#FAF9F6] border border-[#E6E3DC] p-3 text-[12.5px] text-[#56534D]">
+              <div className="mt-3 rounded-[10px] bg-[#F4F2EC] border border-[#D8D5CA] p-3 text-[12.5px] text-[#3F4F45]">
                 No impulse items cooling right now. Test a purchase in the Voice
                 Impulse Firewall.
               </div>
@@ -746,23 +808,23 @@ export default function OverviewPage() {
                   return (
                     <li
                       key={item.id}
-                      className="rounded-[9px] bg-[#FAF9F6] border border-[#E6E3DC] p-3 space-y-2.5"
+                      className="rounded-[10px] bg-[#F4F2EC] border border-[#D8D5CA] p-3.5 space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-[13px] font-medium text-[#141413] truncate">
+                          <div className="text-[13px] font-semibold text-[#16221B] truncate">
                             {item.itemName}
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-[4px] bg-[#FEF7EC] border border-[#F5DEC0] px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-[#B5670E]">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-[5px] bg-[#FAF3E6] border border-[#EAD4B0] px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-[#9E5D14]">
                               {hoursLeft}h left
                             </span>
-                            <span className="rounded-[4px] bg-[#F0F2FB] border border-[#D4DBF5] px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-[#2E3A8C]">
+                            <span className="rounded-[5px] bg-[#E7F0EE] border border-[#BFD7D2] px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-[#284B45]">
                               Prism {regretPct}% regret
                             </span>
                           </div>
                         </div>
-                        <span className="font-mono tabular-nums text-[13.5px] font-semibold text-[#141413] shrink-0">
+                        <span className="font-mono tabular-nums text-[13.5px] font-semibold text-[#16221B] shrink-0">
                           {formatINR(item.priceInr)}
                         </span>
                       </div>
@@ -771,14 +833,14 @@ export default function OverviewPage() {
                         <button
                           type="button"
                           onClick={() => resolveCooldown(item.id, "rescued")}
-                          className="h-8 px-2 rounded-[7px] bg-[#EEF8F4] hover:bg-[#DFF2EB] border border-[#C4E7DB] text-[#0E7A5F] text-[11.5px] font-medium font-mono tabular-nums transition-colors cursor-pointer"
+                          className="h-9 px-2 rounded-[8px] bg-[#EBF2EA] hover:bg-[#DCE9DA] border border-[#C5D7C2] text-[#3A5A40] text-[11.5px] font-semibold font-mono tabular-nums transition-colors cursor-pointer"
                         >
                           Didn&apos;t Buy (+{formatINRCompact(item.priceInr)})
                         </button>
                         <button
                           type="button"
                           onClick={() => resolveCooldown(item.id, "bought")}
-                          className="h-8 px-2 rounded-[7px] bg-white hover:bg-[#F3F1EC] border border-[#E6E3DC] text-[#56534D] text-[11.5px] font-medium transition-colors cursor-pointer"
+                          className="h-9 px-2 rounded-[8px] bg-[#FDFCF9] hover:bg-[#E9E6DD] border border-[#D8D5CA] text-[#3F4F45] text-[11.5px] font-medium transition-colors cursor-pointer"
                         >
                           Bought
                         </button>
@@ -795,59 +857,59 @@ export default function OverviewPage() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck
-                  className="h-4 w-4 text-[#0E7A5F]"
-                  strokeWidth={1.5}
+                  className="h-4 w-4 text-[#3A5A40]"
+                  strokeWidth={1.6}
                 />
-                <h2 className="text-[14.5px] font-semibold text-[#141413]">
+                <h2 className="font-display text-[16px] font-semibold text-[#16221B]">
                   {getUiText(language, "warrantyVaultTitle")}
                 </h2>
               </div>
-              <span className="font-mono tabular-nums text-[11.5px] text-[#8A867D]">
+              <span className="font-mono tabular-nums text-[11.5px] text-[#68756A]">
                 {warranties.length} tracked
               </span>
             </div>
 
             {warranties.length === 0 ? (
-              <p className="mt-3 text-[12.5px] text-[#8A867D]">
+              <p className="mt-3 text-[12.5px] text-[#68756A]">
                 Scan an invoice in X-Ray to auto-track return &amp; warranty deadlines.
               </p>
             ) : (
-              <ul className="mt-3.5 divide-y divide-[#E6E3DC]">
+              <ul className="mt-3.5 divide-y divide-[#D8D5CA]">
                 {warranties.map((warranty) => {
                   const closed = warranty.daysLeftReturn <= 0;
                   const urgent = !closed && warranty.daysLeftReturn <= 3;
                   const soon = !closed && warranty.daysLeftReturn <= 7;
                   const badgeClasses = closed
-                    ? "bg-[#F3F1EC] text-[#8A867D] border-[#E6E3DC]"
+                    ? "bg-[#E9E6DD] text-[#68756A] border-[#D8D5CA]"
                     : urgent
-                      ? "bg-[#FDF2F0] text-[#C43B2B] border-[#F5D0CA]"
+                      ? "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]"
                       : soon
-                        ? "bg-[#FEF7EC] text-[#B5670E] border-[#F5DEC0]"
-                        : "bg-[#EEF8F4] text-[#0E7A5F] border-[#C4E7DB]";
+                        ? "bg-[#FAF3E6] text-[#9E5D14] border-[#EAD4B0]"
+                        : "bg-[#EBF2EA] text-[#3A5A40] border-[#C5D7C2]";
 
                   return (
                     <li
                       key={warranty.id}
-                      className="py-2.5 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
+                      className="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-[#141413] truncate">
+                        <div className="text-[13px] font-semibold text-[#16221B] truncate">
                           {warranty.productName}
                         </div>
-                        <div className="mt-0.5 text-[11.5px] text-[#8A867D] flex items-center gap-1.5 flex-wrap">
+                        <div className="mt-0.5 text-[11.5px] text-[#68756A] flex items-center gap-1.5 flex-wrap">
                           <span>{warranty.merchant}</span>
                           <span>·</span>
                           <span className="font-mono tabular-nums">
                             {formatINR(warranty.amountInr)}
                           </span>
                         </div>
-                        <div className="mt-0.5 text-[11px] text-[#8A867D] font-mono tabular-nums">
+                        <div className="mt-0.5 text-[11px] text-[#68756A] font-mono tabular-nums">
                           Warranty until {warranty.warrantyUntil}
                         </div>
                       </div>
 
                       <span
-                        className={`shrink-0 rounded-[5px] border px-2 py-0.5 font-mono tabular-nums text-[11px] font-medium ${badgeClasses}`}
+                        className={`shrink-0 rounded-[6px] border px-2 py-0.5 font-mono tabular-nums text-[11px] font-medium ${badgeClasses}`}
                       >
                         {closed
                           ? "In warranty"

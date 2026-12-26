@@ -321,7 +321,7 @@ export async function POST(request: NextRequest) {
       [
         {
           role: "system",
-          content: `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside ChupkeSe's Impulse Firewall.
+          content: `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall.
 Persona style: ${personaConfig.toneHint}
 Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
 Format rules:

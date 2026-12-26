@@ -23,7 +23,8 @@ import type {
   XRayScanResult,
 } from "@/types/chupkese";
 
-const STORAGE_KEY = "chupkese_state_v1";
+const STORAGE_KEY = "rupiya_state_v1";
+const LEGACY_STORAGE_KEY = "chupkese_state_v1";
 
 interface PersistedState {
   language: IndianLanguageCode;
@@ -296,7 +297,9 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     queueMicrotask(() => {
       if (cancelled) return;
       try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const raw =
+          window.localStorage.getItem(STORAGE_KEY) ??
+          window.localStorage.getItem(LEGACY_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<PersistedState>;
           const defaults = createDefaultState();
@@ -482,6 +485,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     setActiveRecoveryLeak(null);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
       // Ignore storage errors
     }

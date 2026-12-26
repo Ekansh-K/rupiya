@@ -10,6 +10,7 @@ export type UiStringKey =
   | "kpiMoneyRescued"
   | "kpiOpenLeaks"
   | "ctaScanBill"
+  | "ctaScanShort"
   | "ctaRecover"
   | "ctaOpenFirewall"
   | "verdictHeadline"
@@ -29,6 +30,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "Money Rescued",
     kpiOpenLeaks: "Open Leaks",
     ctaScanBill: "Scan Bill or Statement",
+    ctaScanShort: "Scan",
     ctaRecover: "Recover Now",
     ctaOpenFirewall: "Check Before Buying",
     verdictHeadline: "Stop silent money leaks before they compound.",
@@ -47,6 +49,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "बचाया गया पैसा",
     kpiOpenLeaks: "सक्रिय लीक",
     ctaScanBill: "बिल या स्टेटमेंट स्कैन करें",
+    ctaScanShort: "स्कैन",
     ctaRecover: "पैसा वापस पाएँ",
     ctaOpenFirewall: "खरीदने से पहले जाँचें",
     verdictHeadline: "चुपके से कटने वाले पैसों को आज ही रोकें।",
@@ -65,6 +68,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "மீட்ட பணம்",
     kpiOpenLeaks: "திறந்த கசிவுகள்",
     ctaScanBill: "பில் / ஸ்டேட்மென்ட் ஸ்கேன்",
+    ctaScanShort: "ஸ்கேன்",
     ctaRecover: "இப்போது மீட்கவும்",
     ctaOpenFirewall: "வாங்கும் முன் சரிபார்க்கவும்",
     verdictHeadline: "மறைமுக பணக் கசிவுகளை இப்போதே நிறுத்துங்கள்.",
@@ -83,6 +87,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "కాపాడిన డబ్బు",
     kpiOpenLeaks: "తెరిచిన లీకులు",
     ctaScanBill: "బిల్ లేదా స్టేట్‌మెంట్ స్కాన్",
+    ctaScanShort: "స్కాన్",
     ctaRecover: "ఇప్పుడే రికవర్ చేయండి",
     ctaOpenFirewall: "కొనే ముందు తనిఖీ చేయండి",
     verdictHeadline: "నిశ్శబ్దంగా పోయే డబ్బును ఇప్పుడే ఆపండి.",
@@ -101,6 +106,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "वाचवलेले पैसे",
     kpiOpenLeaks: "खुल्या गळत्या",
     ctaScanBill: "बिल किंवा स्टेटमेंट स्कॅन करा",
+    ctaScanShort: "स्कॅन",
     ctaRecover: "पैसे परत मिळवा",
     ctaOpenFirewall: "खरेदीपूर्वी तपासा",
     verdictHeadline: "छुपेपणाने जाणारे पैसे आजच थांबवा.",
@@ -119,6 +125,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "বাঁচানো টাকা",
     kpiOpenLeaks: "সক্রিয় লিক",
     ctaScanBill: "বিল বা স্টেটমেন্ট স্ক্যান করুন",
+    ctaScanShort: "স্ক্যান",
     ctaRecover: "টাকা ফেরত নিন",
     ctaOpenFirewall: "কেনার আগে যাচাই করুন",
     verdictHeadline: "গোপনে টাকা কাটা এখনই বন্ধ করুন।",
@@ -137,6 +144,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "ಉಳಿಸಿದ ಹಣ",
     kpiOpenLeaks: "ತೆರೆದ ಸೋರಿಕೆಗಳು",
     ctaScanBill: "ಬಿಲ್ ಅಥವಾ ಸ್ಟೇಟ್‌ಮೆಂಟ್ ಸ್ಕ್ಯಾನ್",
+    ctaScanShort: "ಸ್ಕ್ಯಾನ್",
     ctaRecover: "ಈಗಲೇ ಮರಳಿ ಪಡೆಯಿರಿ",
     ctaOpenFirewall: "ಖರೀದಿಸುವ ಮುನ್ನ ಪರಿಶೀಲಿಸಿ",
     verdictHeadline: "ಮೌನವಾಗಿ ಹೋಗುವ ಹಣವನ್ನು ಈಗಲೇ ತಡೆಯಿರಿ.",
@@ -155,6 +163,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "બચાવેલા પૈસા",
     kpiOpenLeaks: "ખુલ્લા લીક",
     ctaScanBill: "બિલ અથવા સ્ટેટમેન્ટ સ્કેન કરો",
+    ctaScanShort: "સ્કેન",
     ctaRecover: "હવે પાછા મેળવો",
     ctaOpenFirewall: "ખરીદતા પહેલા તપાસો",
     verdictHeadline: "છૂપી રીતે કપાતા પૈસા આજે જ અટકાવો.",
@@ -173,6 +182,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "രക്ഷിച്ച പണം",
     kpiOpenLeaks: "തുറന്ന ചോർച്ചകൾ",
     ctaScanBill: "ബിൽ / സ്റ്റേറ്റ്‌മെന്റ് സ്കാൻ",
+    ctaScanShort: "സ്കാൻ",
     ctaRecover: "ഇപ്പോൾ തിരികെ നേടുക",
     ctaOpenFirewall: "വാങ്ങും മുൻപ് പരിശോധിക്കുക",
     verdictHeadline: "നിശ്ശബ്ദമായ പണച്ചോർച്ച ഇപ്പോൾ തന്നെ തടയുക.",
@@ -191,6 +201,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "ਬਚਾਏ ਪੈਸੇ",
     kpiOpenLeaks: "ਖੁੱਲ੍ਹੇ ਲੀਕ",
     ctaScanBill: "ਬਿੱਲ ਜਾਂ ਸਟੇਟਮੈਂਟ ਸਕੈਨ ਕਰੋ",
+    ctaScanShort: "ਸਕੈਨ",
     ctaRecover: "ਹੁਣੇ ਵਾਪਸ ਲਓ",
     ctaOpenFirewall: "ਖਰੀਦਣ ਤੋਂ ਪਹਿਲਾਂ ਜਾਂਚੋ",
     verdictHeadline: "ਚੁੱਪ-ਚਾਪ ਕੱਟਦੇ ਪੈਸਿਆਂ ਨੂੰ ਅੱਜ ਹੀ ਰੋਕੋ।",
@@ -209,6 +220,7 @@ export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>>
     kpiMoneyRescued: "ବଞ୍ଚାଯାଇଥିବା ଟଙ୍କା",
     kpiOpenLeaks: "ଖୋଲା ଲିକ୍",
     ctaScanBill: "ବିଲ୍ କିମ୍ବା ଷ୍ଟେଟମେଣ୍ଟ ସ୍କାନ୍",
+    ctaScanShort: "ସ୍କାନ୍",
     ctaRecover: "ଏବେ ଫେରସ୍ତ ପାଆନ୍ତୁ",
     ctaOpenFirewall: "କିଣିବା ପୂର୍ବରୁ ଯାଞ୍ଚ କରନ୍ତୁ",
     verdictHeadline: "ଚୁପ୍‌ଚାପ୍ କଟୁଥିବା ଟଙ୍କା ଆଜି ହିଁ ବନ୍ଦ କରନ୍ତୁ।",

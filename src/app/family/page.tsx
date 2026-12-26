@@ -464,37 +464,37 @@ export default function FamilyPage() {
       subtitle="Zero-effort family voice ledger in 11 Indian languages + weekly audio digest"
     >
       <div className="space-y-6">
-        {/* 1. Top Feature Card: Sunday 45-Second Family Audio Briefing */}
+        {/* 1. Flagship Forest-Dark Card: Sunday 45-Second Family Audio Briefing */}
         <section
           aria-label="Sunday 45-Second Family Audio Briefing"
-          className="editorial-card overflow-hidden"
+          className="forest-dark-card overflow-hidden shadow-[0_8px_24px_rgba(22,34,27,0.16)]"
         >
-          <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#E6E3DC] bg-[#FAF9F6]/60">
-            <div className="space-y-1">
+          <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#344E41]">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#F0F2FB] border border-[#D4DBF5] text-[#2E3A8C] text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[#344E41]/85 border border-[#588157]/55 text-[#A3B18A] text-[11px] font-semibold">
                   <Headphones className="h-3 w-3" strokeWidth={1.75} />
                   <span>Bulbul v4 Flash + Mayura</span>
                 </span>
-                <span className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+                <span className="text-[10.5px] uppercase tracking-[0.09em] font-semibold text-[#A3B18A]">
                   45-Second Mother-Tongue Briefing
                 </span>
               </div>
-              <h2 className="text-[17px] sm:text-[18px] font-semibold tracking-[-0.02em] text-[#141413]">
-                Sunday Family Audio Digest
+              <h2 className="font-display text-[21px] sm:text-[23px] font-semibold tracking-[-0.02em] text-[#F4F2EC] leading-snug">
+                Sunday Family Audio Briefing
               </h2>
-              <p className="text-[12.5px] text-[#56534D]">
-                Generate a warm weekly money briefing for Mom or Dad in their
-                preferred language — covering rescued cash, open leaks, and
-                warranty deadlines.
+              <p className="text-[12.5px] text-[#DAD7CD] leading-relaxed max-w-2xl">
+                Generate a warm weekly Rupiya (रुपया) money briefing for Mom or
+                Dad in their preferred language — covering rescued cash, open
+                leaks, and warranty deadlines.
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
               <div className="flex items-center gap-2">
                 <Languages
-                  className="h-4 w-4 text-[#56534D] shrink-0"
-                  strokeWidth={1.5}
+                  className="h-4 w-4 text-[#A3B18A] shrink-0"
+                  strokeWidth={1.6}
                 />
                 <select
                   aria-label="Select Sunday digest language"
@@ -502,10 +502,14 @@ export default function FamilyPage() {
                   onChange={(e) =>
                     setDigestLangOverride(e.target.value as IndianLanguageCode)
                   }
-                  className="h-9 px-2.5 rounded-[8px] bg-white border border-[#E6E3DC] hover:border-[#D3CFC5] text-[13px] font-medium text-[#141413] focus:outline-none focus:border-[#141413]"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] px-3 rounded-[9px] bg-[#16221B]/85 border border-[#344E41] hover:border-[#588157] text-[13px] font-medium text-[#F4F2EC] focus:outline-none focus:border-[#A3B18A]"
                 >
                   {SUPPORTED_LANGUAGES.map((lang) => (
-                    <option key={lang.code} value={lang.code}>
+                    <option
+                      key={lang.code}
+                      value={lang.code}
+                      className="bg-[#16221B] text-[#F4F2EC]"
+                    >
                       {lang.nativeName} · {lang.name}
                     </option>
                   ))}
@@ -516,53 +520,53 @@ export default function FamilyPage() {
                 type="button"
                 disabled={digestLoading}
                 onClick={() => void handleGenerateDigest()}
-                className="h-9 px-4 rounded-[8px] bg-[#141413] hover:bg-[#2A2927] disabled:opacity-60 text-white text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="min-h-[44px] sm:min-h-[40px] px-4 rounded-[9px] bg-[#A3B18A] hover:bg-[#B8C5A2] disabled:opacity-60 text-[#16221B] text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 {digestLoading ? (
                   <>
                     <Loader2
-                      className="h-3.5 w-3.5 animate-spin"
-                      strokeWidth={1.75}
+                      className="h-4 w-4 animate-spin"
+                      strokeWidth={2}
                     />
                     <span>Generating Briefing...</span>
                   </>
                 ) : (
                   <>
-                    <FileAudio className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span>Generate Weekly Audio Digest</span>
+                    <FileAudio className="h-4 w-4" strokeWidth={1.8} />
+                    <span>Generate Weekly Digest</span>
                   </>
                 )}
               </button>
             </div>
           </div>
 
-          {/* Live Digest Context Strip */}
-          <div className="px-4 sm:px-5 py-2.5 bg-white border-b border-[#E6E3DC] flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-[#56534D]">
+          {/* Live Digest Context Strip on Deep Pine */}
+          <div className="px-4 sm:px-5 py-3 bg-[#16221B]/55 border-b border-[#344E41]/80 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] text-[#DAD7CD]">
             <span>
               Rescued:{" "}
-              <strong className="font-mono tabular-nums text-[#0E7A5F]">
+              <strong className="font-mono tabular-nums text-[#A3B18A] font-semibold">
                 {formatINR(totalMoneyRescuedInr)}
               </strong>
             </span>
             <span>
               Monthly Leaks:{" "}
-              <strong className="font-mono tabular-nums text-[#C43B2B]">
+              <strong className="font-mono tabular-nums text-[#F4A69A] font-semibold">
                 {formatINR(totalMonthlyLeaksInr)}/mo
               </strong>{" "}
-              <span className="font-mono tabular-nums text-[#8A867D]">
+              <span className="font-mono tabular-nums text-[#DAD7CD]/75">
                 ({openLeaksCount} open)
               </span>
             </span>
             <span>
               Household Notes:{" "}
-              <strong className="font-mono tabular-nums text-[#141413]">
+              <strong className="font-mono tabular-nums text-[#F4F2EC]">
                 {familyEntries.length}
               </strong>
             </span>
             {warranties[0] && (
               <span className="truncate">
                 Return Alert:{" "}
-                <strong className="font-medium text-[#141413]">
+                <strong className="font-medium text-[#F4F2EC]">
                   {warranties[0].productName}
                 </strong>
               </span>
@@ -570,20 +574,20 @@ export default function FamilyPage() {
           </div>
 
           {digestError && (
-            <div className="m-4 rounded-[8px] bg-[#FDF2F0] border border-[#F5D0CA] px-3.5 py-2.5 text-[12.5px] text-[#C43B2B] flex items-start gap-2">
+            <div className="m-4 rounded-[10px] bg-[#B33A2A]/25 border border-[#EFCBC5]/40 px-3.5 py-2.5 text-[12.5px] text-[#FBF0EE] flex items-start gap-2">
               <AlertTriangle
-                className="h-4 w-4 shrink-0 mt-0.5"
-                strokeWidth={1.5}
+                className="h-4 w-4 shrink-0 mt-0.5 text-[#F4A69A]"
+                strokeWidth={1.6}
               />
               <span>{digestError}</span>
             </div>
           )}
 
-          {/* Generated Audio Digest Output */}
+          {/* Generated Audio Digest Output — Native Script in Parchment + Sage Play Orb */}
           {digestData && (
-            <div className="p-4 sm:p-5 space-y-4 bg-white">
+            <div className="p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-[0.08em] font-semibold text-[#8A867D]">
+                <span className="text-[11px] uppercase tracking-[0.09em] font-semibold text-[#A3B18A]">
                   Weekly Digest in {getLangMeta(digestLang).nativeName} (
                   {getLangMeta(digestLang).name})
                 </span>
@@ -591,7 +595,7 @@ export default function FamilyPage() {
                   {digestData.productsUsed.map((tag) => (
                     <span
                       key={tag}
-                      className="px-2 py-0.5 rounded-[5px] bg-[#F3F1EC] text-[#56534D] border border-[#E6E3DC] font-mono text-[11px]"
+                      className="px-2 py-0.5 rounded-[5px] bg-[#16221B]/75 text-[#DAD7CD] border border-[#344E41] font-mono text-[11px]"
                     >
                       {tag}
                     </span>
@@ -600,20 +604,20 @@ export default function FamilyPage() {
               </div>
 
               <div className="space-y-2.5">
-                <p className="text-[15px] leading-[1.65] text-[#141413] font-medium">
+                <p className="text-[15.5px] sm:text-[16px] leading-[1.7] text-[#DAD7CD] font-medium">
                   {digestData.scriptNative}
                 </p>
                 {digestData.scriptEnglish &&
                   digestData.scriptEnglish.trim() !==
                     digestData.scriptNative.trim() && (
-                    <p className="text-[12.5px] leading-relaxed text-[#56534D] pt-2 border-t border-[#E6E3DC]">
+                    <p className="text-[12.5px] leading-relaxed text-[#A3B18A]/90 pt-2.5 border-t border-[#344E41]">
                       {digestData.scriptEnglish}
                     </p>
                   )}
               </div>
 
-              {/* Custom Play/Pause Audio Bar */}
-              <div className="rounded-[9px] bg-[#F3F1EC] border border-[#E6E3DC] px-3.5 py-2.5">
+              {/* Flagship Dark Pine Audio Player Bar with #A3B18A Play Button */}
+              <div className="rounded-[12px] bg-[#16221B]/80 border border-[#344E41] px-3.5 py-3">
                 <audio
                   ref={digestAudioRef}
                   preload="metadata"
@@ -630,7 +634,7 @@ export default function FamilyPage() {
                 />
 
                 {digestData.audioDataUrl ? (
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3.5">
                     <button
                       type="button"
                       onClick={toggleDigestPlay}
@@ -639,37 +643,37 @@ export default function FamilyPage() {
                           ? "Pause weekly digest"
                           : "Play weekly digest"
                       }
-                      className="h-9 w-9 rounded-full bg-[#141413] hover:bg-[#2A2927] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      className="h-11 w-11 rounded-full bg-[#A3B18A] hover:bg-[#B8C5A2] text-[#16221B] flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-sm"
                     >
                       {digestPlaying ? (
-                        <Pause className="h-4 w-4" strokeWidth={1.75} />
+                        <Pause className="h-4.5 w-4.5" strokeWidth={2} />
                       ) : (
                         <Play
-                          className="h-4 w-4 translate-x-[1px]"
-                          strokeWidth={1.75}
+                          className="h-4.5 w-4.5 translate-x-[1px]"
+                          strokeWidth={2}
                         />
                       )}
                     </button>
 
-                    <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex-1 min-w-0 space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-[12px]">
-                        <span className="font-medium text-[#141413] truncate">
+                        <span className="font-medium text-[#F4F2EC] truncate">
                           {digestPlaying
                             ? "Playing Sunday Briefing via Bulbul v4 Flash..."
                             : digestAutoplayBlocked
                               ? "Tap Play to listen to your weekly audio briefing"
                               : "Ready to play Sunday Family Audio Briefing"}
                         </span>
-                        <span className="font-mono tabular-nums text-[#56534D] shrink-0">
+                        <span className="font-mono tabular-nums text-[#A3B18A] shrink-0">
                           {formatSeconds(digestCurrent)} /{" "}
                           {digestDuration > 0
                             ? formatSeconds(digestDuration)
                             : "--:--"}
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-[#E6E3DC] overflow-hidden">
+                      <div className="h-2 w-full rounded-full bg-[#344E41] overflow-hidden">
                         <div
-                          className="h-full bg-[#141413] rounded-full transition-all"
+                          className="h-full bg-[#A3B18A] rounded-full transition-all"
                           style={{ width: `${digestProgressPct}%` }}
                         />
                       </div>
@@ -679,13 +683,13 @@ export default function FamilyPage() {
                       type="button"
                       onClick={replayDigest}
                       aria-label="Replay weekly digest"
-                      className="h-8 w-8 rounded-[7px] bg-white border border-[#E6E3DC] hover:border-[#D3CFC5] text-[#56534D] hover:text-[#141413] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                      className="h-10 w-10 rounded-[9px] bg-[#22352B] border border-[#344E41] hover:border-[#A3B18A] text-[#DAD7CD] hover:text-[#F4F2EC] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <RotateCcw className="h-4 w-4" strokeWidth={1.6} />
                     </button>
                   </div>
                 ) : (
-                  <p className="text-[12px] text-[#8A867D]">
+                  <p className="text-[12px] text-[#A3B18A]">
                     Briefing script generated (audio synthesis unavailable for
                     this run).
                   </p>
@@ -701,26 +705,26 @@ export default function FamilyPage() {
           <section className="lg:col-span-5 editorial-card p-4 sm:p-5 space-y-4">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413]">
+                <h2 className="font-display text-[19px] font-semibold tracking-[-0.02em] text-[#16221B]">
                   Zero-Effort Voice Logger
                 </h2>
-                <span className="px-2 py-0.5 rounded-[5px] bg-[#F3F1EC] text-[#56534D] border border-[#E6E3DC] font-mono text-[11px]">
+                <span className="px-2 py-0.5 rounded-[6px] bg-[#E7F0EE] text-[#284B45] border border-[#BFD7D2] font-mono text-[11px] font-medium shrink-0">
                   Sarvam Dictate
                 </span>
               </div>
-              <p className="text-[12.5px] text-[#56534D]">
+              <p className="text-[12.5px] text-[#3F4F45] leading-relaxed">
                 Family members speak naturally; Dictate cleans Indian filler
                 words, Prism flags overcharges, and Mayura translates to your
                 dashboard language.
               </p>
             </div>
 
-            {/* Member Pills */}
+            {/* Member Pills — Generous Mobile Tap Targets */}
             <div className="space-y-1.5">
-              <div className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+              <div className="text-[11px] uppercase tracking-[0.09em] font-semibold text-[#68756A]">
                 Who is speaking?
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {MEMBER_PILLS.map((member) => {
                   const active = selectedMemberId === member.id;
                   return (
@@ -728,10 +732,10 @@ export default function FamilyPage() {
                       key={member.id}
                       type="button"
                       onClick={() => setSelectedMemberId(member.id)}
-                      className={`h-8 px-3 rounded-[7px] text-[12.5px] font-medium border transition-colors cursor-pointer ${
+                      className={`min-h-[40px] sm:min-h-[34px] px-3.5 rounded-[8px] text-[12.5px] font-medium border transition-colors cursor-pointer ${
                         active
-                          ? "bg-[#141413] text-white border-[#141413]"
-                          : "bg-white text-[#56534D] border-[#E6E3DC] hover:border-[#D3CFC5] hover:text-[#141413]"
+                          ? "bg-[#16221B] text-[#F4F2EC] border-[#16221B]"
+                          : "bg-[#FDFCF9] text-[#3F4F45] border-[#D8D5CA] hover:border-[#B8C0A8] hover:text-[#16221B]"
                       }`}
                     >
                       {member.pillLabel}
@@ -745,7 +749,7 @@ export default function FamilyPage() {
             <div className="space-y-1.5">
               <label
                 htmlFor="family-spoken-lang"
-                className="block text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]"
+                className="block text-[11px] uppercase tracking-[0.09em] font-semibold text-[#68756A]"
               >
                 Spoken Language
               </label>
@@ -755,7 +759,7 @@ export default function FamilyPage() {
                 onChange={(e) =>
                   setSpokenLang(e.target.value as IndianLanguageCode)
                 }
-                className="w-full h-9 px-3 rounded-[8px] bg-[#FAF9F6] border border-[#E6E3DC] hover:border-[#D3CFC5] text-[13px] font-medium text-[#141413] focus:outline-none focus:border-[#141413]"
+                className="w-full min-h-[44px] sm:min-h-[38px] px-3 rounded-[9px] bg-[#F4F2EC] border border-[#D8D5CA] hover:border-[#B8C0A8] text-[13px] font-medium text-[#16221B] focus:outline-none focus:border-[#344E41]"
               >
                 {SUPPORTED_LANGUAGES.map((lang) => (
                   <option key={lang.code} value={lang.code}>
@@ -765,45 +769,45 @@ export default function FamilyPage() {
               </select>
             </div>
 
-            {/* Tactile Record Voice Note Button */}
+            {/* Generous Thumb-Friendly Sarvam Dictate Voice Button */}
             <button
               type="button"
               disabled={logLoading}
               onClick={isRecording ? stopRecording : () => void startRecording()}
-              className={`w-full rounded-[10px] border px-4 py-3.5 flex items-center gap-3.5 transition-all cursor-pointer disabled:opacity-60 ${
+              className={`w-full min-h-[84px] rounded-[13px] border px-4 py-4 flex items-center gap-4 transition-all cursor-pointer disabled:opacity-60 text-left ${
                 isRecording
-                  ? "bg-[#FDF2F0] border-[#C43B2B] text-[#C43B2B]"
-                  : "bg-[#FAF9F6] border-[#E6E3DC] hover:border-[#141413] text-[#141413]"
+                  ? "bg-[#FBF0EE] border-[#B33A2A] text-[#B33A2A] ring-2 ring-[#B33A2A]/20"
+                  : "bg-[#EBF2EA]/75 border-[#B8C0A8] hover:border-[#344E41] hover:bg-[#EBF2EA] text-[#16221B]"
               }`}
             >
               <span
-                className={`h-11 w-11 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                className={`h-[52px] w-[52px] rounded-full flex items-center justify-center shrink-0 transition-all shadow-sm ${
                   isRecording
-                    ? "bg-[#C43B2B] text-white"
-                    : "bg-[#141413] text-white"
+                    ? "bg-[#B33A2A] text-[#F4F2EC] ring-4 ring-[#B33A2A]/25 animate-pulse"
+                    : "bg-gradient-to-br from-[#588157] to-[#3A5A40] text-[#F4F2EC] ring-4 ring-[#A3B18A]/35"
                 }`}
               >
                 {isRecording ? (
-                  <Square className="h-4 w-4 fill-current" strokeWidth={1.5} />
+                  <Square className="h-5 w-5 fill-current" strokeWidth={1.75} />
                 ) : (
-                  <Mic className="h-5 w-5" strokeWidth={1.5} />
+                  <Mic className="h-6 w-6" strokeWidth={1.75} />
                 )}
               </span>
 
-              <div className="text-left min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   {isRecording && (
-                    <span className="h-2 w-2 rounded-full bg-[#C43B2B] animate-pulse shrink-0" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#B33A2A] animate-pulse shrink-0" />
                   )}
-                  <span className="text-[13.5px] font-semibold">
+                  <span className="text-[14.5px] font-semibold leading-tight">
                     {isRecording
                       ? "Tap to Stop & Audit Note"
-                      : "Record Voice Note (Sarvam Dictate)"}
+                      : "Tap to Dictate (Sarvam Dictate)"}
                   </span>
                 </div>
-                <p className="text-[12px] text-[#56534D] mt-0.5">
+                <p className="text-[12.5px] text-[#3F4F45] mt-1">
                   {isRecording ? (
-                    <span className="font-mono tabular-nums font-medium text-[#C43B2B]">
+                    <span className="font-mono tabular-nums font-semibold text-[#B33A2A]">
                       Recording {formatSeconds(recordSeconds)} ·{" "}
                       {selectedMember.memberName}
                     </span>
@@ -820,23 +824,23 @@ export default function FamilyPage() {
                 e.preventDefault();
                 void submitTextEntry();
               }}
-              className="rounded-[10px] bg-[#FAF9F6] border border-[#E6E3DC] p-3 space-y-2.5"
+              className="rounded-[12px] bg-[#F4F2EC] border border-[#D8D5CA] focus-within:border-[#344E41] focus-within:bg-[#FDFCF9] transition-colors p-3.5 space-y-2.5"
             >
               <textarea
                 rows={3}
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 placeholder="Or type a household bill / cash spend in any Indian language..."
-                className="w-full resize-none bg-transparent text-[13px] text-[#141413] placeholder:text-[#8A867D] focus:outline-none leading-relaxed"
+                className="w-full resize-none bg-transparent text-[13px] text-[#16221B] placeholder:text-[#68756A] focus:outline-none leading-relaxed"
               />
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#E6E3DC]">
-                <span className="text-[11.5px] text-[#8A867D]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-[#D8D5CA]">
+                <span className="text-[11.5px] text-[#68756A]">
                   Translates to {dashboardLangMeta.nativeName}
                 </span>
                 <button
                   type="submit"
                   disabled={logLoading || !noteText.trim()}
-                  className="h-9 px-3.5 rounded-[8px] bg-[#141413] hover:bg-[#2A2927] disabled:opacity-50 text-white text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto min-h-[42px] sm:min-h-[36px] px-4 rounded-[9px] bg-[#16221B] hover:bg-[#22352B] disabled:opacity-50 text-[#F4F2EC] text-[12.5px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   {logLoading ? (
                     <>
@@ -848,7 +852,7 @@ export default function FamilyPage() {
                     </>
                   ) : (
                     <>
-                      <Send className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <Send className="h-3.5 w-3.5 text-[#A3B18A]" strokeWidth={1.6} />
                       <span>Log &amp; Audit Entry</span>
                     </>
                   )}
@@ -857,27 +861,27 @@ export default function FamilyPage() {
             </form>
 
             {micError && (
-              <div className="rounded-[8px] bg-[#FEF7EC] border border-[#F5DEC0] px-3 py-2 text-[12px] text-[#B5670E] flex items-start gap-2">
+              <div className="rounded-[9px] bg-[#FAF3E6] border border-[#EAD4B0] px-3 py-2.5 text-[12px] text-[#9E5D14] flex items-start gap-2">
                 <AlertTriangle
                   className="h-4 w-4 shrink-0 mt-0.5"
-                  strokeWidth={1.5}
+                  strokeWidth={1.6}
                 />
                 <span>{micError}</span>
               </div>
             )}
 
             {logError && (
-              <div className="rounded-[8px] bg-[#FDF2F0] border border-[#F5D0CA] px-3 py-2 text-[12px] text-[#C43B2B] flex items-start gap-2">
+              <div className="rounded-[9px] bg-[#FBF0EE] border border-[#EFCBC5] px-3 py-2.5 text-[12px] text-[#B33A2A] flex items-start gap-2">
                 <AlertTriangle
                   className="h-4 w-4 shrink-0 mt-0.5"
-                  strokeWidth={1.5}
+                  strokeWidth={1.6}
                 />
                 <span>{logError}</span>
               </div>
             )}
 
             {lastLoggedProducts.length > 0 && !logLoading && (
-              <div className="rounded-[8px] bg-[#EEF8F4] border border-[#C4E7DB] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#0E7A5F]">
+              <div className="rounded-[9px] bg-[#EBF2EA] border border-[#C5D7C2] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#3A5A40]">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                   <span>Entry logged &amp; audited by Prism</span>
@@ -886,7 +890,7 @@ export default function FamilyPage() {
                   {lastLoggedProducts.map((tag) => (
                     <span
                       key={tag}
-                      className="px-1.5 py-0.5 rounded-[4px] bg-white/90 border border-[#C4E7DB] font-mono text-[10.5px] text-[#0E7A5F]"
+                      className="px-1.5 py-0.5 rounded-[4px] bg-[#FDFCF9] border border-[#C5D7C2] font-mono text-[10.5px] text-[#3A5A40]"
                     >
                       {tag}
                     </span>
@@ -896,8 +900,8 @@ export default function FamilyPage() {
             )}
 
             {/* 4 One-Click Family Presets */}
-            <div className="pt-3 border-t border-[#E6E3DC] space-y-2">
-              <div className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#8A867D]">
+            <div className="pt-3 border-t border-[#D8D5CA] space-y-2.5">
+              <div className="text-[11px] uppercase tracking-[0.09em] font-semibold text-[#68756A]">
                 One-Click Family Voice Presets
               </div>
               <div className="space-y-2">
@@ -907,21 +911,21 @@ export default function FamilyPage() {
                     type="button"
                     disabled={logLoading}
                     onClick={() => handleFamilyPreset(preset)}
-                    className="w-full text-left rounded-[9px] bg-white border border-[#E6E3DC] hover:border-[#141413] hover:bg-[#FAF9F6] p-3 transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full min-h-[56px] text-left rounded-[10px] bg-[#FDFCF9] border border-[#D8D5CA] hover:border-[#344E41] hover:bg-[#F4F2EC] p-3 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#141413]">
+                      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#16221B]">
                         <Sparkles
-                          className="h-3.5 w-3.5 text-[#2E3A8C] shrink-0"
-                          strokeWidth={1.5}
+                          className="h-3.5 w-3.5 text-[#588157] shrink-0"
+                          strokeWidth={1.6}
                         />
                         <span>{preset.label}</span>
                       </span>
-                      <span className="font-mono tabular-nums text-[12px] font-medium text-[#56534D]">
+                      <span className="font-mono tabular-nums text-[12.5px] font-semibold text-[#344E41] shrink-0">
                         {formatINR(preset.estimatedAmountInr)}
                       </span>
                     </div>
-                    <p className="text-[11.5px] text-[#8A867D] mt-1 leading-snug">
+                    <p className="text-[11.5px] text-[#68756A] mt-1 leading-snug">
                       {preset.hint}
                     </p>
                   </button>
@@ -933,15 +937,15 @@ export default function FamilyPage() {
           {/* Right Column: Cross-Language Household Feed */}
           <section className="lg:col-span-7 space-y-3.5">
             <div className="editorial-card px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <Users className="h-4 w-4 text-[#141413]" strokeWidth={1.5} />
-                <div>
-                  <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[#141413] leading-tight">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Users className="h-4 w-4 text-[#344E41] shrink-0" strokeWidth={1.6} />
+                <div className="min-w-0">
+                  <h2 className="font-display text-[18px] font-semibold tracking-[-0.02em] text-[#16221B] leading-tight">
                     Cross-Language Household Feed
                   </h2>
-                  <p className="text-[12px] text-[#8A867D] mt-0.5">
+                  <p className="text-[12px] text-[#68756A] mt-0.5">
                     Logged total:{" "}
-                    <span className="font-mono tabular-nums font-medium text-[#141413]">
+                    <span className="font-mono tabular-nums font-semibold text-[#16221B]">
                       {formatINR(totalFamilySpend)}
                     </span>{" "}
                     · Viewing in {dashboardLangMeta.nativeName}
@@ -953,10 +957,10 @@ export default function FamilyPage() {
                 <button
                   type="button"
                   onClick={() => setFeedFilter("all")}
-                  className={`h-8 px-2.5 rounded-[7px] text-[12px] font-medium border transition-colors cursor-pointer ${
+                  className={`min-h-[38px] sm:min-h-[32px] px-3 rounded-[8px] text-[12px] font-medium border transition-colors cursor-pointer ${
                     feedFilter === "all"
-                      ? "bg-[#141413] text-white border-[#141413]"
-                      : "bg-white text-[#56534D] border-[#E6E3DC] hover:border-[#D3CFC5]"
+                      ? "bg-[#16221B] text-[#F4F2EC] border-[#16221B]"
+                      : "bg-[#FDFCF9] text-[#3F4F45] border-[#D8D5CA] hover:border-[#B8C0A8]"
                   }`}
                 >
                   All ({familyEntries.length})
@@ -964,15 +968,15 @@ export default function FamilyPage() {
                 <button
                   type="button"
                   onClick={() => setFeedFilter("flagged")}
-                  className={`h-8 px-2.5 rounded-[7px] text-[12px] font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                  className={`min-h-[38px] sm:min-h-[32px] px-3 rounded-[8px] text-[12px] font-medium border transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                     feedFilter === "flagged"
-                      ? "bg-[#C43B2B] text-white border-[#C43B2B]"
+                      ? "bg-[#B33A2A] text-[#F4F2EC] border-[#B33A2A]"
                       : flaggedCount > 0
-                        ? "bg-[#FDF2F0] text-[#C43B2B] border-[#F5D0CA]"
-                        : "bg-white text-[#56534D] border-[#E6E3DC]"
+                        ? "bg-[#FBF0EE] text-[#B33A2A] border-[#EFCBC5]"
+                        : "bg-[#FDFCF9] text-[#3F4F45] border-[#D8D5CA]"
                   }`}
                 >
-                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.6} />
                   <span className="font-mono tabular-nums">
                     Prism Alerts ({flaggedCount})
                   </span>
@@ -981,12 +985,12 @@ export default function FamilyPage() {
             </div>
 
             {logLoading && (
-              <div className="editorial-card p-4 flex items-center gap-3">
+              <div className="editorial-card p-4 flex items-center gap-3 border-[#BFD7D2]">
                 <Loader2
-                  className="h-4 w-4 text-[#2E3A8C] animate-spin shrink-0"
+                  className="h-4 w-4 text-[#284B45] animate-spin shrink-0"
                   strokeWidth={1.75}
                 />
-                <span className="text-[13px] text-[#56534D]">
+                <span className="text-[13px] text-[#3F4F45]">
                   Cleaning dictation, translating via Mayura &amp; checking for
                   anomalies with Sarvam Prism...
                 </span>
@@ -994,7 +998,7 @@ export default function FamilyPage() {
             )}
 
             {visibleEntries.length === 0 ? (
-              <div className="editorial-card p-8 text-center text-[13.5px] text-[#8A867D]">
+              <div className="editorial-card p-8 text-center text-[13.5px] text-[#68756A]">
                 No entries match this filter yet. Record a voice note or tap a
                 family preset on the left.
               </div>
@@ -1015,63 +1019,63 @@ export default function FamilyPage() {
                     <article
                       key={entry.id}
                       className={`editorial-card p-4 space-y-3 transition-colors ${
-                        isNewest ? "border-[#141413]" : ""
+                        isNewest ? "border-[#344E41] ring-1 ring-[#344E41]/25" : ""
                       }`}
                     >
                       {/* Top Row: Member + Language + Amount */}
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2 min-w-0">
-                          <span className="text-[14px] font-semibold text-[#141413]">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <span className="text-[14.5px] font-semibold text-[#16221B]">
                             {entry.memberName}
                           </span>
-                          <span className="px-2 py-0.5 rounded-[5px] bg-[#F3F1EC] border border-[#E6E3DC] text-[11px] font-medium text-[#56534D]">
+                          <span className="px-2 py-0.5 rounded-[5px] bg-[#E9E6DD] border border-[#D8D5CA] text-[11px] font-medium text-[#3F4F45]">
                             {entry.memberRole}
                           </span>
-                          <span className="px-2 py-0.5 rounded-[5px] bg-[#FAF9F6] border border-[#E6E3DC] text-[11px] text-[#56534D]">
+                          <span className="px-2 py-0.5 rounded-[5px] bg-[#F4F2EC] border border-[#D8D5CA] text-[11px] text-[#3F4F45]">
                             {spokenMeta.nativeName} · {spokenMeta.shortLabel}
                           </span>
-                          <span className="text-[11.5px] font-mono text-[#8A867D]">
+                          <span className="text-[11.5px] font-mono text-[#68756A]">
                             {formatShortDate(entry.createdAt)}
                           </span>
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="font-mono tabular-nums text-[17px] font-semibold tracking-[-0.02em] text-[#141413]">
+                          <div className="font-display tabular-nums text-[20px] font-semibold tracking-[-0.02em] text-[#16221B] leading-none">
                             {formatINR(entry.amountInr)}
                           </div>
                         </div>
                       </div>
 
                       {/* Cleaned Dictation Quote */}
-                      <div className="rounded-[8px] bg-[#F3F1EC] border border-[#E6E3DC] px-3 py-2.5">
-                        <div className="text-[10.5px] uppercase tracking-[0.07em] font-medium text-[#8A867D] mb-1">
+                      <div className="rounded-[9px] bg-[#E9E6DD] border border-[#D8D5CA] px-3 py-2.5">
+                        <div className="text-[10.5px] uppercase tracking-[0.07em] font-semibold text-[#68756A] mb-1">
                           Cleaned Dictation ({spokenMeta.name})
                         </div>
-                        <p className="text-[13.5px] text-[#141413] leading-relaxed">
+                        <p className="text-[13.5px] text-[#16221B] leading-relaxed">
                           &ldquo;{entry.cleanedDictation}&rdquo;
                         </p>
                       </div>
 
                       {/* Translated Summary */}
                       <div className="space-y-1">
-                        <p className="text-[13.5px] text-[#141413] leading-snug font-medium">
+                        <p className="text-[13.5px] text-[#16221B] leading-snug font-medium">
                           {primarySummary}
                         </p>
                         {showEnglishSub && (
-                          <p className="text-[12px] text-[#8A867D]">
+                          <p className="text-[12px] text-[#68756A]">
                             {entry.englishSummary}
                           </p>
                         )}
                       </div>
 
                       {/* Category + Prism Risk Row */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E3DC]">
-                        <span className="px-2.5 py-0.5 rounded-[6px] bg-[#FAF9F6] border border-[#E6E3DC] text-[12px] font-medium text-[#56534D]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#D8D5CA]">
+                        <span className="px-2.5 py-0.5 rounded-[6px] bg-[#F4F2EC] border border-[#D8D5CA] text-[12px] font-medium text-[#3F4F45]">
                           {entry.category}
                         </span>
 
                         {entry.flaggedAsLeak ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[#FDF2F0] border border-[#F5D0CA] text-[#C43B2B] font-mono tabular-nums text-[12px] font-semibold">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[#FBF0EE] border border-[#EFCBC5] text-[#B33A2A] font-mono tabular-nums text-[12px] font-semibold">
                             <ShieldAlert
                               className="h-3.5 w-3.5"
                               strokeWidth={1.75}
@@ -1079,7 +1083,7 @@ export default function FamilyPage() {
                             <span>Prism Risk {riskPct}%</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[#EEF8F4] border border-[#C4E7DB] text-[#0E7A5F] font-mono tabular-nums text-[12px] font-medium">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[#EBF2EA] border border-[#C5D7C2] text-[#3A5A40] font-mono tabular-nums text-[12px] font-medium">
                             <ShieldCheck
                               className="h-3.5 w-3.5"
                               strokeWidth={1.75}
@@ -1091,12 +1095,12 @@ export default function FamilyPage() {
 
                       {/* Sarvam Prism Risk Alert Callout */}
                       {entry.flaggedAsLeak && entry.leakNote && (
-                        <div className="rounded-[8px] bg-[#FDF2F0] border border-[#F5D0CA] px-3 py-2.5 flex items-start gap-2.5">
+                        <div className="rounded-[9px] bg-[#FBF0EE] border border-[#EFCBC5] px-3 py-2.5 flex items-start gap-2.5">
                           <AlertTriangle
-                            className="h-4 w-4 text-[#C43B2B] shrink-0 mt-0.5"
+                            className="h-4 w-4 text-[#B33A2A] shrink-0 mt-0.5"
                             strokeWidth={1.75}
                           />
-                          <div className="text-[12.5px] text-[#C43B2B] leading-relaxed">
+                          <div className="text-[12.5px] text-[#B33A2A] leading-relaxed">
                             <span className="font-semibold">
                               Sarvam Prism Leak Alert:{" "}
                             </span>

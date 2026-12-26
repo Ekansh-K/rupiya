@@ -1,11 +1,11 @@
 {
-  "name": "ChupkeSe — Active Indian Money-Leak Auditor",
-  "short_name": "ChupkeSe",
-  "description": "Catch hidden Indian money leaks, audit bills for dark patterns, recover cash via RBI/CCPA kits, and block impulse buys in 10 Indian languages.",
+  "name": "Rupiya (रुपया) — Active Indian Money-Leak Auditor",
+  "short_name": "Rupiya",
+  "description": "Catch silent UPI AutoPay traps, quick-commerce convenience taxes, and bill overcharges. Recover cash via RBI/CCPA kits and block impulse buys across 11 Indian languages.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF9F6",
-  "theme_color": "#141413",
+  "background_color": "#F4F2EC",
+  "theme_color": "#16221B",
   "orientation": "portrait-primary",
   "icons": [
     {

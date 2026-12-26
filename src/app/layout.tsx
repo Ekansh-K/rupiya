@@ -1,22 +1,41 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import {
+  Fraunces,
+  JetBrains_Mono,
+  Noto_Sans_Devanagari,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import "./globals.css";
 import { ChupkeSeProvider } from "@/lib/store";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
+
+const notoDevanagari = Noto_Sans_Devanagari({
+  variable: "--font-devanagari",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "ChupkeSe — Active Indian Money-Leak Auditor & Impulse Firewall",
+  title: "Rupiya (रुपया) — Active Indian Money-Leak Auditor & Impulse Firewall",
   description:
-    "Catch silent UPI AutoPay traps, quick-commerce convenience taxes, and bill overcharges. Fight back with RBI/CCPA Vasooli kits and a 10-language Voice Impulse Firewall powered by Sarvam AI.",
+    "Catch silent UPI AutoPay traps, quick-commerce convenience taxes, and bill overcharges. Fight back with RBI/CCPA Vasooli kits and an 11-language Voice Impulse Firewall powered by Sarvam AI.",
   manifest: "/manifest.json",
   icons: {
     icon: "/icon.svg",
@@ -24,16 +43,17 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
-    title: "ChupkeSe",
+    statusBarStyle: "black-translucent",
+    title: "Rupiya",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#FAF9F6",
+  themeColor: "#16221B",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -44,9 +64,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} ${notoDevanagari.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#FAF9F6] text-[#141413]">
+      <body className="min-h-full bg-[#F4F2EC] text-[#16221B]">
         <ChupkeSeProvider>{children}</ChupkeSeProvider>
       </body>
     </html>

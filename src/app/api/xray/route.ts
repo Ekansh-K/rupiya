@@ -175,7 +175,7 @@ interface RawXRayExtraction {
   warranties?: RawExtractedWarranty[];
 }
 
-const XRAY_SYSTEM_PROMPT = `You are ChupkeSe's Forensic Indian Money-Leak X-Ray Auditor.
+const XRAY_SYSTEM_PROMPT = `You are Rupiya (रुपया)'s Forensic Indian Money-Leak X-Ray Auditor.
 Analyze the provided Indian financial document (bank statement, UPI/credit card SMS alerts, Swiggy/Zomato/Zepto/Blinkit/BookMyShow checkout, hospital/pharmacy bill, restaurant bill, or handwritten receipt) and return ONLY a single valid JSON object.
 
 Detect EVERY genuine Indian consumer money leak, including:

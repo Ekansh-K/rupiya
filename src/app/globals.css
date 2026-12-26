@@ -1,33 +1,43 @@
 @import "tailwindcss";
 
 :root {
-  /* Editorial Fintech Alabaster Palette (Mercury × Ramp inspired) */
-  --bg-canvas: #FAF9F6;
-  --bg-surface: #FFFFFF;
-  --bg-well: #F3F1EC;
-  --border-hairline: #E6E3DC;
-  --border-strong: #D3CFC5;
+  /* Earthy Forest Hues — Exact Palette + Deep Pine Shades */
+  --forest-parchment: #DAD7CD;
+  --forest-sage: #A3B18A;
+  --forest-moss: #588157;
+  --forest-deep: #3A5A40;
+  --forest-pine: #344E41;
+  --forest-canopy: #22352B;
+  --forest-obsidian: #16221B;
 
-  --ink-primary: #141413;
-  --ink-secondary: #56534D;
-  --ink-muted: #8A867D;
+  /* Editorial Surface System */
+  --bg-canvas: #F4F2EC;
+  --bg-surface: #FDFCF9;
+  --bg-well: #E9E6DD;
+  --border-hairline: #D8D5CA;
+  --border-strong: #B8C0A8;
 
-  /* State-only semantic accents */
-  --danger: #C43B2B;
-  --danger-bg: #FDF2F0;
-  --danger-border: #F5D0CA;
+  /* Ink Hierarchy */
+  --ink-primary: #16221B;
+  --ink-secondary: #3F4F45;
+  --ink-muted: #68756A;
 
-  --safe: #0E7A5F;
-  --safe-bg: #EEF8F4;
-  --safe-border: #C4E7DB;
+  /* Earth-Tuned State Semantics (State-only) */
+  --danger: #B33A2A;
+  --danger-bg: #FBF0EE;
+  --danger-border: #EFCBC5;
 
-  --warn: #B5670E;
-  --warn-bg: #FEF7EC;
-  --warn-border: #F5DEC0;
+  --safe: #3A5A40;
+  --safe-bg: #EBF2EA;
+  --safe-border: #C5D7C2;
 
-  --prism: #2E3A8C;
-  --prism-bg: #F0F2FB;
-  --prism-border: #D4DBF5;
+  --warn: #9E5D14;
+  --warn-bg: #FAF3E6;
+  --warn-border: #EAD4B0;
+
+  --prism: #284B45;
+  --prism-bg: #E7F0EE;
+  --prism-border: #BFD7D2;
 }
 
 @theme inline {
@@ -38,12 +48,19 @@
   --color-ink: var(--ink-primary);
   --color-ink-secondary: var(--ink-secondary);
   --color-ink-muted: var(--ink-muted);
+  --color-forest-parchment: var(--forest-parchment);
+  --color-forest-sage: var(--forest-sage);
+  --color-forest-moss: var(--forest-moss);
+  --color-forest-deep: var(--forest-deep);
+  --color-forest-pine: var(--forest-pine);
+  --color-forest-obsidian: var(--forest-obsidian);
   --color-danger: var(--danger);
   --color-safe: var(--safe);
   --color-warn: var(--warn);
   --color-prism: var(--prism);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fraunces);
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-jetbrains);
 }
 
 * {
@@ -54,9 +71,21 @@ html,
 body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-jakarta), var(--font-devanagari), -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Editorial optical serif for Rupiya brand, page titles, and hero verdict numbers */
+.font-display {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-variation-settings: "SOFT" 40, "WONK" 0;
+}
+
+.font-devanagari {
+  font-family: var(--font-devanagari), var(--font-jakarta), sans-serif;
 }
 
 /* Precision tabular figures for every currency, percent, and probability readout */
@@ -64,12 +93,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Minimal editorial card surface */
+/* Editorial card surface with subtle warm parchment depth */
 .editorial-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.025);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(22, 34, 27, 0.035);
+}
+
+/* Deep Forest dark surface card for hero verdict / mobile focus moments */
+.forest-dark-card {
+  background: linear-gradient(160deg, #22352B 0%, #16221B 100%);
+  border: 1px solid #344E41;
+  color: #F4F2EC;
+  border-radius: 16px;
 }
 
 /* Mobile PWA safe area padding for sticky bottom bar */
@@ -77,7 +114,7 @@ body {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
-/* Refined thin scrollbars */
+/* Refined thin scrollbars in muted sage-stone */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -88,10 +125,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D9D6CE;
+  background: #C7C6BC;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #BDB9AE;
+  background: #A3B18A;
 }
