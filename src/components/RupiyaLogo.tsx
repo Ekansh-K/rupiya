@@ -1,29 +1,18 @@
 import React from "react";
 
-export type RupiyaLogoVariant = "crest" | "jade" | "botanical";
-
 interface RupiyaLogoProps {
-  variant?: RupiyaLogoVariant;
+  variant?: "crest" | "jade";
   size?: number;
   className?: string;
 }
 
 /**
- * High-detail Rupiya sculpted Rupee emblem.
- * Supports:
- * - "crest" / "jade": Faceted Jade & Botanical Silk Ribbon ₹ (active default)
- * - "botanical": Lush Veined Overlapping Leaf ₹
+ * Canonical Rupiya Sculpted Jade Ribbon ₹ emblem (Option 1).
  */
 export function RupiyaLogo({
-  variant = "crest",
   size = 34,
   className = "",
 }: RupiyaLogoProps) {
-  const src =
-    variant === "botanical"
-      ? "/rupiya-logo-botanical.png"
-      : "/rupiya-logo-jade.png";
-
   return (
     <span
       style={{ width: size, height: size }}
@@ -31,7 +20,7 @@ export function RupiyaLogo({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={src}
+        src="/rupiya-logo-jade.png"
         alt="Rupiya"
         width={size}
         height={size}
