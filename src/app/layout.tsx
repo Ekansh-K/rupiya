@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ChupkeSeProvider } from "@/lib/store";
+import { SmoothScroll } from "@/components/SmoothScroll";
 
 const fraunces = Fraunces({
   variable: "--font-fraunces",
@@ -21,8 +22,8 @@ export const metadata: Metadata = {
     "Catch silent UPI AutoPay traps, hidden checkout fees, and bill overcharges. Recover cash and pause impulse spends across 11 Indian languages.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: "/rupiya-logo-jade-192.png",
+    apple: "/rupiya-logo-jade.png",
   },
   appleWebApp: {
     capable: true,
@@ -53,13 +54,16 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${fraunces.variable} ${plusJakarta.variable} h-full antialiased`}
+      className={`${fraunces.variable} ${plusJakarta.variable} antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
-        <ChupkeSeProvider>{children}</ChupkeSeProvider>
+      <body className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+        <ChupkeSeProvider>
+          <SmoothScroll />
+          {children}
+        </ChupkeSeProvider>
       </body>
     </html>
   );

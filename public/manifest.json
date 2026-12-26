@@ -4,14 +4,20 @@
   "description": "Catch hidden money leaks, audit bills, and pause impulse spends across 11 Indian languages.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F4F2EC",
+  "background_color": "#DAD7CD",
   "theme_color": "#16221B",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/rupiya-logo-jade-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/rupiya-logo-jade.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]

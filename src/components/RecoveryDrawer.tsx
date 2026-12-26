@@ -401,7 +401,10 @@ function RecoveryDrawerPanel({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5">
+        <div
+          data-lenis-prevent
+          className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5"
+        >
           {isLoadingKit && (
             <div className="editorial-card p-4 space-y-3">
               <div className="flex items-center gap-2 text-[13px] text-[var(--ink-secondary)]">
