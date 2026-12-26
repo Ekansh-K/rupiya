@@ -1,0 +1,18 @@
+{
+  "name": "ChupkeSe — Active Indian Money-Leak Auditor",
+  "short_name": "ChupkeSe",
+  "description": "Catch hidden Indian money leaks, audit bills for dark patterns, recover cash via RBI/CCPA kits, and block impulse buys in 10 Indian languages.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#141413",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
