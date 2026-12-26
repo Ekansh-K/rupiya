@@ -3,6 +3,7 @@ import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ChupkeSeProvider } from "@/lib/store";
 import { SmoothScroll } from "@/components/SmoothScroll";
+import { DevProfileSwitcher } from "@/components/DevProfileSwitcher";
 
 const fraunces = Fraunces({
   variable: "--font-fraunces",
@@ -63,6 +64,7 @@ export default function RootLayout({
         <ChupkeSeProvider>
           <SmoothScroll />
           {children}
+          {process.env.NODE_ENV === "development" && <DevProfileSwitcher />}
         </ChupkeSeProvider>
       </body>
     </html>

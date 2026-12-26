@@ -9,6 +9,7 @@ import {
   Mic,
   Pause,
   Play,
+  Share2,
   Square,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -398,6 +399,19 @@ export default function FamilyPage() {
       ? Math.min(100, Math.round((digestCurrent / digestDuration) * 100))
       : 0;
 
+  const whatsappShareUrl = useMemo(() => {
+    if (!digestData) return "";
+    const message = [
+      "Rupiya Weekly Family Update",
+      "",
+      digestData.scriptNative.trim(),
+      "",
+      `Monthly leaks: ${formatINR(totalMonthlyLeaksInr)}/mo`,
+      `Money rescued: ${formatINR(totalMoneyRescuedInr)}`,
+    ].join("\n");
+    return `https://wa.me/?text=${encodeURIComponent(message)}`;
+  }, [digestData, totalMonthlyLeaksInr, totalMoneyRescuedInr]);
+
   return (
     <AppShell title="Family">
       <div className="space-y-5">
@@ -517,14 +531,26 @@ export default function FamilyPage() {
                       {formatSeconds(digestDuration)}
                     </span>
                   )}
+                </div>
 
+                <div className="flex items-center justify-between gap-2 pt-0.5">
                   <button
                     type="button"
                     onClick={() => setShowScript((prev) => !prev)}
-                    className="text-[12px] text-[var(--hero-muted)] hover:text-[var(--hero-ink)] cursor-pointer shrink-0 transition-colors"
+                    className="text-[12px] text-[var(--hero-muted)] hover:text-[var(--hero-ink)] cursor-pointer transition-colors"
                   >
                     {showScript ? "Hide script" : "Script"}
                   </button>
+
+                  <a
+                    href={whatsappShareUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[32px] px-3 rounded-full bg-[var(--forest-moss)] hover:bg-[var(--forest-sage)] text-[var(--hero-ink)] hover:text-[var(--forest-obsidian)] text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0"
+                  >
+                    <Share2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    <span>WhatsApp</span>
+                  </a>
                 </div>
 
                 <AnimatePresence>
@@ -579,7 +605,11 @@ export default function FamilyPage() {
               className="h-[34px] px-2.5 rounded-[8px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] text-[12.5px] font-medium text-[var(--ink-primary)] focus:outline-none focus:border-[var(--border-strong)]"
             >
               {SUPPORTED_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
+                <option
+                  key={lang.code}
+                  value={lang.code}
+                  className="bg-[var(--bg-surface)] text-[var(--ink-primary)]"
+                >
                   {lang.nativeName}
                 </option>
               ))}

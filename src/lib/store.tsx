@@ -11,11 +11,13 @@ import React, {
 } from "react";
 import { monthlyLeakToSipValue } from "@/lib/finance";
 import type {
+  ActivityTransaction,
   ConvenienceTaxBreakdown,
   CooldownItem,
   FamilyEntry,
   FirewallEvaluation,
   IndianLanguageCode,
+  IngestedSmsEvent,
   LeakStatus,
   MoneyLeak,
   UserFinancialProfile,
@@ -23,12 +25,22 @@ import type {
   XRayScanResult,
 } from "@/types/chupkese";
 
+export type DevProfileId = "demo" | "fresh";
+
+const IS_DEV = process.env.NODE_ENV === "development";
 const STORAGE_KEY = "rupiya_state_v1";
+const FRESH_STORAGE_KEY = "rupiya_state_v1_fresh";
+const DEV_PROFILE_KEY = "rupiya_dev_profile";
 const LEGACY_STORAGE_KEY = "chupkese_state_v1";
+
+function getStorageKeyForProfile(profileId: DevProfileId): string {
+  return profileId === "fresh" ? FRESH_STORAGE_KEY : STORAGE_KEY;
+}
 
 interface PersistedState {
   language: IndianLanguageCode;
   leaks: MoneyLeak[];
+  transactions: ActivityTransaction[];
   warranties: WarrantyItem[];
   convenienceTaxes: ConvenienceTaxBreakdown[];
   cooldowns: CooldownItem[];
@@ -36,7 +48,80 @@ interface PersistedState {
   familyEntries: FamilyEntry[];
   profile: UserFinancialProfile;
   lastScanResult: XRayScanResult | null;
+  onboardingDismissed: boolean;
 }
+
+const INITIAL_TRANSACTIONS: ActivityTransaction[] = [
+  {
+    id: "txn_seed_01",
+    merchant: "FitPulse Pro",
+    amountInr: 499,
+    date: "2026-12-09",
+    paymentRail: "UPI AutoPay",
+    category: "Subscription",
+    isLeak: true,
+    leakId: "leak-seed-fitpulse-autopay",
+    source: "HDFC Statement",
+    note: "Auto-renewed after ₹1 trial",
+  },
+  {
+    id: "txn_seed_02",
+    merchant: "Namma Metro SmartCard",
+    amountInr: 300,
+    date: "2026-12-23",
+    paymentRail: "UPI",
+    category: "Commute",
+    isLeak: false,
+    source: "UPI SMS",
+    note: "Routine transit top-up",
+  },
+  {
+    id: "txn_seed_03",
+    merchant: "Swiggy Instamart",
+    amountInr: 444,
+    date: "2026-12-22",
+    paymentRail: "UPI",
+    category: "Food Delivery",
+    isLeak: true,
+    leakId: "leak-seed-swiggy-zepto-tax",
+    source: "Checkout X-Ray",
+    note: "Includes ₹154 extra fees",
+  },
+  {
+    id: "txn_seed_04",
+    merchant: "BESCOM Electricity",
+    amountInr: 2140,
+    date: "2026-12-19",
+    paymentRail: "UPI",
+    category: "Utilities",
+    isLeak: false,
+    source: "HDFC Statement",
+    note: "Monthly electricity bill",
+  },
+  {
+    id: "txn_seed_05",
+    merchant: "ICICI Coral Credit Card (XX4410)",
+    amountInr: 1180,
+    date: "2026-12-24",
+    paymentRail: "Card",
+    category: "Card Fee",
+    isLeak: true,
+    leakId: "leak-seed-card-annual-fee",
+    source: "Card Statement",
+    note: "Annual fee + GST",
+  },
+  {
+    id: "txn_seed_06",
+    merchant: "FreshMart Kirana",
+    amountInr: 685,
+    date: "2026-12-14",
+    paymentRail: "UPI",
+    category: "Groceries",
+    isLeak: false,
+    source: "UPI SMS",
+    note: "Vegetables & staples",
+  },
+];
 
 const INITIAL_PROFILE: UserFinancialProfile = {
   monthlyIncomeInr: 75000,
@@ -238,6 +323,7 @@ function createDefaultState(): PersistedState {
   return {
     language: "en-IN",
     leaks: INITIAL_LEAKS,
+    transactions: INITIAL_TRANSACTIONS,
     warranties: INITIAL_WARRANTIES,
     convenienceTaxes: INITIAL_CONVENIENCE_TAXES,
     cooldowns: INITIAL_COOLDOWNS,
@@ -245,13 +331,88 @@ function createDefaultState(): PersistedState {
     familyEntries: INITIAL_FAMILY_ENTRIES,
     profile: INITIAL_PROFILE,
     lastScanResult: null,
+    onboardingDismissed: true,
   };
 }
 
+function createFreshUserState(): PersistedState {
+  return {
+    language: "en-IN",
+    leaks: [],
+    transactions: [],
+    warranties: [],
+    convenienceTaxes: [],
+    cooldowns: [],
+    firewallHistory: [],
+    familyEntries: [],
+    profile: {
+      monthlyIncomeInr: 60000,
+      monthlyWorkHours: 176,
+      savingsGoalName: "Emergency Fund",
+      savingsGoalTargetInr: 100000,
+      savingsGoalCurrentInr: 0,
+    },
+    lastScanResult: null,
+    onboardingDismissed: false,
+  };
+}
+
+function parsePersistedState(
+  raw: string | null,
+  fallbackFactory: () => PersistedState
+): PersistedState {
+  const defaults = fallbackFactory();
+  if (!raw) return defaults;
+  try {
+    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    return {
+      language: parsed.language ?? defaults.language,
+      leaks: Array.isArray(parsed.leaks) ? parsed.leaks : defaults.leaks,
+      transactions: Array.isArray(parsed.transactions)
+        ? parsed.transactions
+        : defaults.transactions,
+      warranties: Array.isArray(parsed.warranties)
+        ? parsed.warranties
+        : defaults.warranties,
+      convenienceTaxes: Array.isArray(parsed.convenienceTaxes)
+        ? parsed.convenienceTaxes
+        : defaults.convenienceTaxes,
+      cooldowns: Array.isArray(parsed.cooldowns)
+        ? parsed.cooldowns
+        : defaults.cooldowns,
+      firewallHistory: Array.isArray(parsed.firewallHistory)
+        ? parsed.firewallHistory
+        : defaults.firewallHistory,
+      familyEntries: Array.isArray(parsed.familyEntries)
+        ? parsed.familyEntries
+        : defaults.familyEntries,
+      profile: parsed.profile
+        ? { ...defaults.profile, ...parsed.profile }
+        : defaults.profile,
+      lastScanResult: parsed.lastScanResult ?? null,
+      onboardingDismissed:
+        typeof parsed.onboardingDismissed === "boolean"
+          ? parsed.onboardingDismissed
+          : defaults.onboardingDismissed,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
 interface ChupkeSeContextValue {
+  activeProfileId: DevProfileId;
+  switchDevProfile: (profileId: DevProfileId) => void;
+  resetFreshProfile: () => void;
   language: IndianLanguageCode;
   setLanguage: (lang: IndianLanguageCode) => void;
   leaks: MoneyLeak[];
+  transactions: ActivityTransaction[];
+  onboardingDismissed: boolean;
+  completeOnboarding: (patch?: Partial<UserFinancialProfile>) => void;
+  liveSmsBanner: IngestedSmsEvent | null;
+  ingestLiveSmsEvent: (event: IngestedSmsEvent) => void;
+  dismissLiveSmsBanner: () => void;
   addScanResult: (scan: XRayScanResult) => void;
   updateLeakStatus: (
     id: string,
@@ -286,9 +447,17 @@ interface ChupkeSeContextValue {
 const ChupkeSeContext = createContext<ChupkeSeContextValue | null>(null);
 
 export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
+  const [activeProfileId, setActiveProfileId] = useState<DevProfileId>("demo");
   const [state, setState] = useState<PersistedState>(createDefaultState);
   const [activeRecoveryLeak, setActiveRecoveryLeak] =
     useState<MoneyLeak | null>(null);
+  const activeRecoveryLeakRef = useRef<MoneyLeak | null>(null);
+  const [liveSmsBanner, setLiveSmsBanner] = useState<IngestedSmsEvent | null>(
+    null
+  );
+  const seenSmsIdsRef = useRef<Set<string>>(new Set());
+  const lastPollRef = useRef<string>("");
+  const inFlightRef = useRef(false);
   const hasHydratedRef = useRef(false);
 
   // Hydrate from localStorage safely after mount without synchronous setState in effect
@@ -297,36 +466,27 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     queueMicrotask(() => {
       if (cancelled) return;
       try {
-        const raw =
-          window.localStorage.getItem(STORAGE_KEY) ??
-          window.localStorage.getItem(LEGACY_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<PersistedState>;
-          const defaults = createDefaultState();
-          setState({
-            language: parsed.language ?? defaults.language,
-            leaks: Array.isArray(parsed.leaks) ? parsed.leaks : defaults.leaks,
-            warranties: Array.isArray(parsed.warranties)
-              ? parsed.warranties
-              : defaults.warranties,
-            convenienceTaxes: Array.isArray(parsed.convenienceTaxes)
-              ? parsed.convenienceTaxes
-              : defaults.convenienceTaxes,
-            cooldowns: Array.isArray(parsed.cooldowns)
-              ? parsed.cooldowns
-              : defaults.cooldowns,
-            firewallHistory: Array.isArray(parsed.firewallHistory)
-              ? parsed.firewallHistory
-              : defaults.firewallHistory,
-            familyEntries: Array.isArray(parsed.familyEntries)
-              ? parsed.familyEntries
-              : defaults.familyEntries,
-            profile: parsed.profile
-              ? { ...defaults.profile, ...parsed.profile }
-              : defaults.profile,
-            lastScanResult: parsed.lastScanResult ?? null,
-          });
+        let initialProfile: DevProfileId = "demo";
+        if (IS_DEV) {
+          const savedProfile = window.localStorage.getItem(DEV_PROFILE_KEY);
+          if (savedProfile === "fresh") {
+            initialProfile = "fresh";
+          }
         }
+        setActiveProfileId(initialProfile);
+
+        const raw =
+          initialProfile === "fresh"
+            ? window.localStorage.getItem(FRESH_STORAGE_KEY)
+            : window.localStorage.getItem(STORAGE_KEY) ??
+              window.localStorage.getItem(LEGACY_STORAGE_KEY);
+
+        setState(
+          parsePersistedState(
+            raw,
+            initialProfile === "fresh" ? createFreshUserState : createDefaultState
+          )
+        );
       } catch {
         // Ignore corrupt localStorage and keep clean seeded state
       } finally {
@@ -342,11 +502,14 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!hasHydratedRef.current) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(
+        getStorageKeyForProfile(activeProfileId),
+        JSON.stringify(state)
+      );
     } catch {
       // Ignore quota errors
     }
-  }, [state]);
+  }, [state, activeProfileId]);
 
   const setLanguage = useCallback((language: IndianLanguageCode) => {
     setState((prev) => ({ ...prev, language }));
@@ -375,43 +538,212 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
           ]
         : prev.convenienceTaxes;
 
+      const existingTxnIds = new Set(prev.transactions.map((t) => t.id));
+      const scanTxns: ActivityTransaction[] =
+        Array.isArray(scan.transactions) && scan.transactions.length > 0
+          ? scan.transactions.filter((t) => !existingTxnIds.has(t.id))
+          : freshLeaks.map((l) => ({
+              id: `txn_${l.id}`,
+              merchant: l.merchant,
+              amountInr: l.amountInr,
+              date: l.detectedDate,
+              paymentRail:
+                l.category === "upi_autopay_trap"
+                  ? "UPI AutoPay"
+                  : l.category === "credit_card_fee"
+                    ? "Card"
+                    : "UPI",
+              category: l.category.replace(/_/g, " "),
+              isLeak: true,
+              leakId: l.id,
+              source: scan.sourceLabel,
+              note: l.title,
+            }));
+
       return {
         ...prev,
         leaks: [...freshLeaks, ...prev.leaks],
+        transactions: [...scanTxns, ...prev.transactions].slice(0, 80),
         warranties: [...freshWarranties, ...prev.warranties],
         convenienceTaxes: nextConvenienceTaxes,
         lastScanResult: scan,
+        onboardingDismissed: true,
       };
     });
   }, []);
 
-  const updateLeakStatus = useCallback(
-    (id: string, status: LeakStatus, recoveredAmountInr?: number) => {
+  const completeOnboarding = useCallback(
+    (patch?: Partial<UserFinancialProfile>) => {
       setState((prev) => ({
         ...prev,
-        leaks: prev.leaks.map((leak) => {
-          if (leak.id !== id) return leak;
-          return {
-            ...leak,
-            status,
-            recoveredAmountInr:
-              status === "recovered"
-                ? (recoveredAmountInr ?? leak.recoveredAmountInr ?? leak.amountInr)
-                : recoveredAmountInr ?? leak.recoveredAmountInr,
-          };
-        }),
+        profile: patch ? { ...prev.profile, ...patch } : prev.profile,
+        onboardingDismissed: true,
       }));
+    },
+    []
+  );
+
+  const ingestLiveSmsEvent = useCallback((event: IngestedSmsEvent) => {
+    if (seenSmsIdsRef.current.has(event.id)) return;
+    seenSmsIdsRef.current.add(event.id);
+    if (event.receivedAt && event.receivedAt > lastPollRef.current) {
+      lastPollRef.current = event.receivedAt;
+    }
+
+    setLiveSmsBanner(event);
+
+    // Pre-payment OTPs are not completed spends yet — show banner only
+    if (event.kind === "otp_checkout") {
+      return;
+    }
+
+    setState((prev) => {
+      const hasTxn = prev.transactions.some(
+        (t) => t.id === event.transaction.id
+      );
+      const nextTransactions = hasTxn
+        ? prev.transactions
+        : [event.transaction, ...prev.transactions].slice(0, 80);
+
+      let nextLeaks = prev.leaks;
+      if (event.leak && !prev.leaks.some((l) => l.id === event.leak?.id)) {
+        nextLeaks = [event.leak, ...prev.leaks];
+      }
+
+      return {
+        ...prev,
+        leaks: nextLeaks,
+        transactions: nextTransactions,
+        onboardingDismissed: true,
+      };
+    });
+  }, []);
+
+  // Global background polling for live ingested SMS / OTP alerts (survives route navigation)
+  useEffect(() => {
+    let cancelled = false;
+    let activeController: AbortController | null = null;
+    if (!lastPollRef.current) {
+      lastPollRef.current = new Date().toISOString();
+    }
+
+    const pollSmsEvents = async () => {
+      if (inFlightRef.current || cancelled) return;
+      inFlightRef.current = true;
+      const controller = new AbortController();
+      activeController = controller;
+
+      try {
+        const since = lastPollRef.current;
+        const res = await fetch(
+          `/api/ingest/sms?since=${encodeURIComponent(since)}`,
+          { cache: "no-store", signal: controller.signal }
+        );
+        if (!res.ok || cancelled) return;
+
+        const data = (await res.json()) as
+          | IngestedSmsEvent[]
+          | { events?: IngestedSmsEvent[] };
+        const events = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.events)
+            ? data.events
+            : [];
+
+        if (events.length === 0 || cancelled) return;
+
+        for (const ev of [...events].reverse()) {
+          if (ev?.id) {
+            ingestLiveSmsEvent(ev);
+          }
+          if (ev?.receivedAt && ev.receivedAt > lastPollRef.current) {
+            lastPollRef.current = ev.receivedAt;
+          }
+        }
+      } catch {
+        // Fail silently when offline, aborted, or endpoint unavailable
+      } finally {
+        if (activeController === controller) {
+          activeController = null;
+        }
+        inFlightRef.current = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void pollSmsEvents();
+    }, 4000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      activeController?.abort();
+      inFlightRef.current = false;
+    };
+  }, [ingestLiveSmsEvent]);
+
+  const dismissLiveSmsBanner = useCallback(() => {
+    setLiveSmsBanner(null);
+  }, []);
+
+  const updateLeakStatus = useCallback(
+    (id: string, status: LeakStatus, recoveredAmountInr?: number) => {
+      const fallbackLeak =
+        activeRecoveryLeakRef.current?.id === id
+          ? activeRecoveryLeakRef.current
+          : null;
+
+      setState((prev) => {
+        const exists = prev.leaks.some((leak) => leak.id === id);
+        if (exists) {
+          return {
+            ...prev,
+            leaks: prev.leaks.map((leak) => {
+              if (leak.id !== id) return leak;
+              return {
+                ...leak,
+                status,
+                recoveredAmountInr:
+                  status === "recovered"
+                    ? (recoveredAmountInr ??
+                      leak.recoveredAmountInr ??
+                      leak.amountInr)
+                    : (recoveredAmountInr ?? leak.recoveredAmountInr),
+              };
+            }),
+          };
+        }
+
+        if (!fallbackLeak) return prev;
+
+        const upsertedLeak: MoneyLeak = {
+          ...fallbackLeak,
+          status,
+          recoveredAmountInr:
+            status === "recovered"
+              ? (recoveredAmountInr ??
+                fallbackLeak.recoveredAmountInr ??
+                fallbackLeak.amountInr)
+              : (recoveredAmountInr ?? fallbackLeak.recoveredAmountInr),
+        };
+        return {
+          ...prev,
+          leaks: [upsertedLeak, ...prev.leaks],
+        };
+      });
 
       setActiveRecoveryLeak((curr) => {
         if (!curr || curr.id !== id) return curr;
-        return {
+        const next: MoneyLeak = {
           ...curr,
           status,
           recoveredAmountInr:
             status === "recovered"
               ? (recoveredAmountInr ?? curr.recoveredAmountInr ?? curr.amountInr)
-              : recoveredAmountInr ?? curr.recoveredAmountInr,
+              : (recoveredAmountInr ?? curr.recoveredAmountInr),
         };
+        activeRecoveryLeakRef.current = next;
+        return next;
       });
     },
     []
@@ -472,22 +804,59 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const openRecoveryDrawer = useCallback((leak: MoneyLeak) => {
+    activeRecoveryLeakRef.current = leak;
     setActiveRecoveryLeak(leak);
   }, []);
 
   const closeRecoveryDrawer = useCallback(() => {
+    activeRecoveryLeakRef.current = null;
     setActiveRecoveryLeak(null);
   }, []);
 
   const resetDemoData = useCallback(() => {
     const fresh = createDefaultState();
     setState(fresh);
+    activeRecoveryLeakRef.current = null;
     setActiveRecoveryLeak(null);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
       window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
       // Ignore storage errors
+    }
+  }, []);
+
+  const resetFreshProfile = useCallback(() => {
+    if (!IS_DEV) return;
+    const empty = createFreshUserState();
+    setState(empty);
+    activeRecoveryLeakRef.current = null;
+    setActiveRecoveryLeak(null);
+    try {
+      window.localStorage.removeItem(FRESH_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const switchDevProfile = useCallback((nextProfile: DevProfileId) => {
+    if (!IS_DEV) return;
+    activeRecoveryLeakRef.current = null;
+    setActiveRecoveryLeak(null);
+    setActiveProfileId(nextProfile);
+    try {
+      window.localStorage.setItem(DEV_PROFILE_KEY, nextProfile);
+      const raw = window.localStorage.getItem(getStorageKeyForProfile(nextProfile));
+      setState(
+        parsePersistedState(
+          raw,
+          nextProfile === "fresh" ? createFreshUserState : createDefaultState
+        )
+      );
+    } catch {
+      setState(
+        nextProfile === "fresh" ? createFreshUserState() : createDefaultState()
+      );
     }
   }, []);
 
@@ -532,9 +901,18 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<ChupkeSeContextValue>(
     () => ({
+      activeProfileId,
+      switchDevProfile,
+      resetFreshProfile,
       language: state.language,
       setLanguage,
       leaks: state.leaks,
+      transactions: state.transactions,
+      onboardingDismissed: state.onboardingDismissed,
+      completeOnboarding,
+      liveSmsBanner,
+      ingestLiveSmsEvent,
+      dismissLiveSmsBanner,
       addScanResult,
       updateLeakStatus,
       warranties: state.warranties,
@@ -556,8 +934,15 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       ...computed,
     }),
     [
+      activeProfileId,
+      switchDevProfile,
+      resetFreshProfile,
       state,
       setLanguage,
+      completeOnboarding,
+      liveSmsBanner,
+      ingestLiveSmsEvent,
+      dismissLiveSmsBanner,
       addScanResult,
       updateLeakStatus,
       addCooldown,

@@ -21,11 +21,22 @@ import {
 } from "@/lib/finance";
 import {
   SUPPORTED_LANGUAGES,
+  type ActivityTransaction,
   type IndianLanguageCode,
   type MoneyLeak,
 } from "@/types/chupkese";
 
 type QueueFilter = "open" | "disputed" | "recovered";
+type MainTab = "leaks" | "activity";
+
+const INCOME_CHIPS = [
+  { label: "₹40k", value: 40000 },
+  { label: "₹75k", value: 75000 },
+  { label: "₹1.2L", value: 120000 },
+  { label: "₹2L", value: 200000 },
+] as const;
+
+const GOAL_CHIPS = ["Emergency Fund", "Travel", "Home", "Invest"] as const;
 
 function getCategoryBadgeClasses(tone: "danger" | "warn" | "prism"): string {
   switch (tone) {
@@ -38,10 +49,77 @@ function getCategoryBadgeClasses(tone: "danger" | "warn" | "prism"): string {
   }
 }
 
+function getPaymentRailBadgeClasses(
+  rail: ActivityTransaction["paymentRail"]
+): string {
+  switch (rail) {
+    case "UPI AutoPay":
+      return "bg-[var(--warn-bg)] text-[var(--warn)] border-[var(--warn-border)]";
+    case "Card":
+      return "bg-[var(--prism-bg)] text-[var(--prism)] border-[var(--prism-border)]";
+    default:
+      return "bg-[var(--bg-well)] text-[var(--ink-secondary)] border-[var(--border-hairline)]";
+  }
+}
+
+function resolveLeakForTransaction(
+  txn: ActivityTransaction,
+  leaks: MoneyLeak[]
+): MoneyLeak {
+  if (txn.leakId) {
+    const exact = leaks.find((l) => l.id === txn.leakId);
+    if (exact) return exact;
+  }
+
+  const firstWord = txn.merchant.trim().toLowerCase().split(/\s+/)[0];
+  if (firstWord) {
+    const byMerchant = leaks.find((l) =>
+      l.merchant.toLowerCase().includes(firstWord)
+    );
+    if (byMerchant) return byMerchant;
+  }
+
+  const byAmount = leaks.find((l) => l.amountInr === txn.amountInr);
+  if (byAmount) return byAmount;
+
+  return {
+    id: txn.leakId || `leak_${txn.id}`,
+    title: txn.note || `${txn.merchant} flagged charge`,
+    merchant: txn.merchant,
+    category:
+      txn.paymentRail === "UPI AutoPay"
+        ? "upi_autopay_trap"
+        : txn.paymentRail === "Card"
+          ? "credit_card_fee"
+          : "dark_pattern_fee",
+    amountInr: txn.amountInr,
+    isRecurringMonthly: txn.paymentRail === "UPI AutoPay",
+    annualizedDrainInr:
+      txn.paymentRail === "UPI AutoPay" ? txn.amountInr * 12 : txn.amountInr,
+    detectedDate: txn.date,
+    sourceDoc: txn.source,
+    summary: txn.note || `Flagged ${txn.paymentRail} charge at ${txn.merchant}.`,
+    evidenceSnippet: `${txn.date} · ${txn.paymentRail} · ${formatINR(txn.amountInr)}`,
+    indianRuleHint:
+      "RBI Consumer Protection & NPCI UPI dispute guidelines apply.",
+    prism: {
+      isLeakProb: 0.88,
+      overchargeOrTrapProb: 0.84,
+      recoverabilityProb: 0.8,
+      severityLabel: "high",
+      severityScore: 3,
+    },
+    status: "open",
+  };
+}
+
 export default function OverviewPage() {
   const {
     language,
     leaks,
+    transactions,
+    onboardingDismissed,
+    completeOnboarding,
     warranties,
     cooldowns,
     resolveCooldown,
@@ -52,12 +130,18 @@ export default function OverviewPage() {
   } = useChupkeSe();
 
   const isEn = language === "en-IN";
+  const [mainTab, setMainTab] = useState<MainTab>("leaks");
   const [filter, setFilter] = useState<QueueFilter>("open");
+  const [selectedIncome, setSelectedIncome] = useState<number>(75000);
+  const [selectedGoal, setSelectedGoal] = useState<string>("Emergency Fund");
   const [translatedByLang, setTranslatedByLang] = useState<
     Partial<Record<IndianLanguageCode, Record<string, string>>>
   >({});
   const [showTranslated, setShowTranslated] = useState(true);
   const [isTranslating, setIsTranslating] = useState(false);
+
+  const showOnboarding =
+    leaks.length === 0 && transactions.length === 0 && !onboardingDismissed;
 
   const activeLang =
     SUPPORTED_LANGUAGES.find((item) => item.code === language) ??
@@ -144,7 +228,7 @@ export default function OverviewPage() {
   }, [leaks]);
 
   const handleTranslateLeaks = async () => {
-    if (isEn || isTranslating) return;
+    if (isEn || isTranslating || leaks.length === 0) return;
     if (hasTranslationForCurrentLang) {
       setShowTranslated((prev) => !prev);
       return;
@@ -196,6 +280,15 @@ export default function OverviewPage() {
     { id: "open", label: "Open", count: counts.open },
     { id: "disputed", label: "Disputed", count: counts.disputed },
     { id: "recovered", label: "Recovered", count: counts.recovered },
+  ];
+
+  const mainTabs: { id: MainTab; label: string; count: number }[] = [
+    {
+      id: "leaks",
+      label: isEn ? "Leaks" : getUiText(language, "leakQueueTitle"),
+      count: leaks.length,
+    },
+    { id: "activity", label: "Activity", count: transactions.length },
   ];
 
   return (
@@ -262,163 +355,391 @@ export default function OverviewPage() {
         </div>
       </section>
 
-      {/* Main Content Grid */}
-      <section className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Active Leaks List */}
-        <div className="lg:col-span-8 editorial-card overflow-hidden">
-          <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
-            <h2 className="text-[15px] font-semibold text-[var(--ink-primary)]">
-              {isEn ? "Leaks" : getUiText(language, "leakQueueTitle")}
-            </h2>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {!isEn && (
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.98 }}
-                  onClick={handleTranslateLeaks}
-                  disabled={isTranslating}
-                  className="h-8 px-2.5 rounded-full bg-[var(--prism-bg)] hover:opacity-90 border border-[var(--prism-border)] disabled:opacity-60 text-[var(--prism)] text-[12px] font-medium inline-flex items-center gap-1.5 transition-opacity cursor-pointer"
-                >
-                  {isTranslating ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : hasTranslationForCurrentLang ? (
-                    <Check className="h-3.5 w-3.5" strokeWidth={2} />
-                  ) : (
-                    <Languages className="h-3.5 w-3.5" strokeWidth={1.6} />
-                  )}
-                  <span>
-                    {isTranslating
-                      ? "Translating…"
-                      : hasTranslationForCurrentLang
-                        ? showTranslated
-                          ? "English"
-                          : activeLang.nativeName
-                        : "Translate"}
-                  </span>
-                </motion.button>
-              )}
-
-              <div
-                role="tablist"
-                aria-label="Filter leaks"
-                className="inline-flex items-center rounded-full bg-[var(--bg-well)] p-0.5 border border-[var(--border-hairline)]"
+      {/* Clean 2-Step First-Time Onboarding */}
+      {showOnboarding && (
+        <section aria-label="Quick setup" className="mt-5">
+          <div className="editorial-card p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[14.5px] font-semibold text-[var(--ink-primary)]">
+                Quick Setup
+              </h2>
+              <button
+                type="button"
+                onClick={() => completeOnboarding()}
+                className="text-[12px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
               >
-                {filterTabs.map((tab) => {
-                  const active = filter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setFilter(tab.id)}
-                      className={`relative px-2.5 py-1 rounded-full text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                        active
-                          ? "text-[var(--ink-primary)] font-semibold"
-                          : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-                      }`}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="overview-filter-pill"
-                          transition={{
-                            type: "spring",
-                            stiffness: 440,
-                            damping: 32,
-                          }}
-                          className="absolute inset-0 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] shadow-xs"
-                        />
-                      )}
-                      <span className="relative z-10 inline-flex items-center gap-1.5">
-                        <span>{tab.label}</span>
-                        <span className="tabular-nums text-[11px] text-[var(--ink-muted)]">
-                          {tab.count}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
+                Skip
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Step 1: Monthly Income */}
+              <div className="space-y-2">
+                <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                  1. Monthly Income
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {INCOME_CHIPS.map((chip) => {
+                    const active = selectedIncome === chip.value;
+                    return (
+                      <motion.button
+                        key={chip.value}
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => setSelectedIncome(chip.value)}
+                        className={`h-8.5 px-3 rounded-full text-[12.5px] font-medium tabular-nums border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                            : "bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                        }`}
+                      >
+                        {chip.label}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step 2: Savings Goal */}
+              <div className="space-y-2">
+                <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                  2. Savings Goal
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {GOAL_CHIPS.map((goal) => {
+                    const active = selectedGoal === goal;
+                    return (
+                      <motion.button
+                        key={goal}
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => setSelectedGoal(goal)}
+                        className={`h-8.5 px-3 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                            : "bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                        }`}
+                      >
+                        {goal}
+                      </motion.button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                onClick={() =>
+                  completeOnboarding({
+                    monthlyIncomeInr: selectedIncome,
+                    savingsGoalName: selectedGoal,
+                  })
+                }
+                className="h-9 px-4 rounded-[10px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <span>Save & Continue</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </motion.button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Main Content Grid */}
+      <section className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Active Leaks & Activity Card */}
+        <div className="lg:col-span-8 editorial-card overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
+            {/* Leaks | Activity Segmented Toggle */}
+            <div
+              role="tablist"
+              aria-label="Primary queue view"
+              className="inline-flex items-center rounded-full bg-[var(--bg-well)] p-0.5 border border-[var(--border-hairline)]"
+            >
+              {mainTabs.map((tab) => {
+                const active = mainTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setMainTab(tab.id)}
+                    className={`relative px-3 py-1 rounded-full text-[12.5px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? "text-[var(--ink-primary)] font-semibold"
+                        : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="overview-main-tab-pill"
+                        transition={{
+                          type: "spring",
+                          stiffness: 440,
+                          damping: 32,
+                        }}
+                        className="absolute inset-0 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      <span>{tab.label}</span>
+                      <span className="tabular-nums text-[11px] text-[var(--ink-muted)]">
+                        {tab.count}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {mainTab === "leaks" ? (
+              <div className="flex items-center gap-2 flex-wrap">
+                {!isEn && leaks.length > 0 && (
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.98 }}
+                    onClick={handleTranslateLeaks}
+                    disabled={isTranslating}
+                    className="h-8 px-2.5 rounded-full bg-[var(--prism-bg)] hover:opacity-90 border border-[var(--prism-border)] disabled:opacity-60 text-[var(--prism)] text-[12px] font-medium inline-flex items-center gap-1.5 transition-opacity cursor-pointer"
+                  >
+                    {isTranslating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : hasTranslationForCurrentLang ? (
+                      <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                    ) : (
+                      <Languages className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    )}
+                    <span>
+                      {isTranslating
+                        ? "Translating…"
+                        : hasTranslationForCurrentLang
+                          ? showTranslated
+                            ? "English"
+                            : activeLang.nativeName
+                          : "Translate"}
+                    </span>
+                  </motion.button>
+                )}
+
+                <div
+                  role="tablist"
+                  aria-label="Filter leaks"
+                  className="inline-flex items-center rounded-full bg-[var(--bg-well)] p-0.5 border border-[var(--border-hairline)]"
+                >
+                  {filterTabs.map((tab) => {
+                    const active = filter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setFilter(tab.id)}
+                        className={`relative px-2.5 py-1 rounded-full text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                          active
+                            ? "text-[var(--ink-primary)] font-semibold"
+                            : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                        }`}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="overview-filter-pill"
+                            transition={{
+                              type: "spring",
+                              stiffness: 440,
+                              damping: 32,
+                            }}
+                            className="absolute inset-0 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] shadow-xs"
+                          />
+                        )}
+                        <span className="relative z-10 inline-flex items-center gap-1.5">
+                          <span>{tab.label}</span>
+                          <span className="tabular-nums text-[11px] text-[var(--ink-muted)]">
+                            {tab.count}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <span className="text-[12px] text-[var(--ink-muted)] tabular-nums">
+                UPI · Card · AutoPay · Cash
+              </span>
+            )}
           </div>
 
-          {filteredLeaks.length === 0 ? (
-            <div className="px-5 py-10 text-center text-[13px] text-[var(--ink-muted)]">
-              No leaks in this view.
+          {mainTab === "leaks" ? (
+            filteredLeaks.length === 0 ? (
+              <div className="px-5 py-10 text-center space-y-3">
+                <p className="text-[13.5px] font-medium text-[var(--ink-secondary)]">
+                  {leaks.length === 0
+                    ? "No leaks detected yet"
+                    : "No leaks in this view"}
+                </p>
+                {leaks.length === 0 && (
+                  <Link
+                    href="/xray"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] px-4 text-[12.5px] font-semibold transition-colors"
+                  >
+                    <ScanLine className="h-3.5 w-3.5" strokeWidth={1.7} />
+                    <span>Scan your first bill</span>
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <ul className="divide-y divide-[var(--border-hairline)]">
+                {filteredLeaks.map((leak) => {
+                  const meta = LEAK_CATEGORY_META[leak.category];
+                  const trapPct = Math.round(
+                    (leak.prism?.overchargeOrTrapProb ?? 0.85) * 100
+                  );
+                  const isRecovered = leak.status === "recovered";
+
+                  return (
+                    <li
+                      key={leak.id}
+                      className="px-4 sm:px-5 py-3.5 hover:bg-[var(--bg-surface-elevated)]/65 transition-colors"
+                    >
+                      {/* Top Line: Merchant + Category Pill + Amount */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
+                            {leak.merchant}
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium shrink-0 ${getCategoryBadgeClasses(
+                              meta.tone
+                            )}`}
+                          >
+                            {meta.shortLabel}
+                          </span>
+                        </div>
+
+                        <span
+                          className={`tabular-nums text-[14px] font-semibold shrink-0 ${
+                            isRecovered
+                              ? "text-[var(--safe)]"
+                              : "text-[var(--danger)]"
+                          }`}
+                        >
+                          {formatINR(leak.amountInr)}
+                          {leak.isRecurringMonthly ? "/mo" : ""}
+                        </span>
+                      </div>
+
+                      {/* Bottom Line: Single-line title + Confidence pill + Recover CTA */}
+                      <div className="mt-2 flex items-center justify-between gap-3">
+                        <p className="text-[13px] text-[var(--ink-secondary)] line-clamp-1 min-w-0">
+                          {getDisplayTitle(leak)}
+                        </p>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="tabular-nums rounded-[6px] bg-[var(--prism-bg)] border border-[var(--prism-border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--prism)]">
+                            {trapPct}%
+                          </span>
+
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.98 }}
+                            onClick={() => openRecoveryDrawer(leak)}
+                            className={`h-8 px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                              isRecovered
+                                ? "bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                                : "bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)]"
+                            }`}
+                          >
+                            <span>
+                              {isEn
+                                ? "Recover"
+                                : getUiText(language, "ctaRecover")}
+                            </span>
+                            <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
+                          </motion.button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          ) : transactions.length === 0 ? (
+            <div className="px-5 py-10 text-center space-y-3">
+              <p className="text-[13.5px] font-medium text-[var(--ink-secondary)]">
+                No activity logged yet
+              </p>
+              <Link
+                href="/xray"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] px-4 text-[12.5px] font-semibold transition-colors"
+              >
+                <ScanLine className="h-3.5 w-3.5" strokeWidth={1.7} />
+                <span>Scan statement or SMS</span>
+              </Link>
             </div>
           ) : (
             <ul className="divide-y divide-[var(--border-hairline)]">
-              {filteredLeaks.map((leak) => {
-                const meta = LEAK_CATEGORY_META[leak.category];
-                const trapPct = Math.round(
-                  (leak.prism?.overchargeOrTrapProb ?? 0.85) * 100
-                );
-                const isRecovered = leak.status === "recovered";
-
-                return (
-                  <li
-                    key={leak.id}
-                    className="px-4 sm:px-5 py-3.5 hover:bg-[var(--bg-surface-elevated)]/65 transition-colors"
-                  >
-                    {/* Top Line: Merchant + Category Pill + Amount */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
-                          {leak.merchant}
-                        </span>
-                        <span
-                          className={`inline-flex items-center rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium shrink-0 ${getCategoryBadgeClasses(
-                            meta.tone
-                          )}`}
-                        >
-                          {meta.shortLabel}
-                        </span>
-                      </div>
-
+              {transactions.map((txn) => (
+                <li
+                  key={txn.id}
+                  className="px-4 sm:px-5 py-3 hover:bg-[var(--bg-surface-elevated)]/65 transition-colors"
+                >
+                  {/* Top Line: Merchant + Payment Rail Pill + Amount */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
+                        {txn.merchant}
+                      </span>
                       <span
-                        className={`tabular-nums text-[14px] font-semibold shrink-0 ${
-                          isRecovered
-                            ? "text-[var(--safe)]"
-                            : "text-[var(--danger)]"
-                        }`}
+                        className={`inline-flex items-center rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium shrink-0 ${getPaymentRailBadgeClasses(
+                          txn.paymentRail
+                        )}`}
                       >
-                        {formatINR(leak.amountInr)}
-                        {leak.isRecurringMonthly ? "/mo" : ""}
+                        {txn.paymentRail}
                       </span>
                     </div>
 
-                    {/* Bottom Line: Single-line title + Confidence pill + Recover CTA */}
-                    <div className="mt-2 flex items-center justify-between gap-3">
-                      <p className="text-[13px] text-[var(--ink-secondary)] line-clamp-1 min-w-0">
-                        {getDisplayTitle(leak)}
-                      </p>
+                    <span
+                      className={`tabular-nums text-[14px] font-semibold shrink-0 ${
+                        txn.isLeak
+                          ? "text-[var(--danger)]"
+                          : "text-[var(--ink-primary)]"
+                      }`}
+                    >
+                      {formatINR(txn.amountInr)}
+                    </span>
+                  </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="tabular-nums rounded-[6px] bg-[var(--prism-bg)] border border-[var(--prism-border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--prism)]">
-                          {trapPct}%
-                        </span>
-
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => openRecoveryDrawer(leak)}
-                          className={`h-8 px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                            isRecovered
-                              ? "bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-                              : "bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)]"
-                          }`}
-                        >
-                          <span>
-                            {isEn ? "Recover" : getUiText(language, "ctaRecover")}
-                          </span>
-                          <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
-                        </motion.button>
-                      </div>
+                  {/* Bottom Line: Date + Category + Leak badge linking to RecoveryDrawer */}
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)] min-w-0 truncate">
+                      <span className="tabular-nums shrink-0">{txn.date}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{txn.category}</span>
                     </div>
-                  </li>
-                );
-              })}
+
+                    {txn.isLeak && (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() =>
+                          openRecoveryDrawer(
+                            resolveLeakForTransaction(txn, leaks)
+                          )
+                        }
+                        className="shrink-0 inline-flex items-center gap-1 rounded-[6px] bg-[var(--danger-bg)] hover:opacity-90 border border-[var(--danger-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)] transition-opacity cursor-pointer"
+                      >
+                        <span>Leak</span>
+                        <ArrowRight className="h-2.5 w-2.5" strokeWidth={2} />
+                      </motion.button>
+                    )}
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
         </div>

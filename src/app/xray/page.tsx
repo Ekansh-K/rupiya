@@ -1,12 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
   ArrowRight,
   FileCheck2,
+  Image as ImageIcon,
   Loader2,
+  Maximize2,
   RefreshCw,
   ScanLine,
   ShieldCheck,
@@ -38,6 +41,34 @@ interface LastRequestPayload {
   docTypeHint?: XRayScanResult["docType"];
   packId?: string;
 }
+
+interface VisualSamplePack {
+  id: string;
+  label: string;
+  imagePath: string;
+  fileName: string;
+  sourceLabel: string;
+  docTypeHint: XRayScanResult["docType"];
+}
+
+const VISUAL_PHOTO_SAMPLES: VisualSamplePack[] = [
+  {
+    id: "swiggy-photo-sample",
+    label: "Swiggy Photo",
+    imagePath: "/samples/swiggy-checkout-sample.png",
+    fileName: "swiggy-checkout-sample.png",
+    sourceLabel: "Swiggy Checkout Photo",
+    docTypeHint: "quick_commerce",
+  },
+  {
+    id: "clinic-photo-sample",
+    label: "Clinic Photo",
+    imagePath: "/samples/clinic-bill-sample.png",
+    fileName: "clinic-bill-sample.png",
+    sourceLabel: "Apex Clinic Bill Photo",
+    docTypeHint: "hospital_bill",
+  },
+];
 
 const SAMPLE_SHORT_LABELS: Record<string, string> = {
   "hdfc-upi-statement": "HDFC Statement",
@@ -85,6 +116,10 @@ export default function XRayPage() {
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("upload");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [previewLabel, setPreviewLabel] = useState("");
+  const [previewScanId, setPreviewScanId] = useState<string | null>(null);
+  const [isPreviewExpanded, setIsPreviewExpanded] = useState(false);
 
   const [rawText, setRawText] = useState("");
   const [sourceLabel, setSourceLabel] = useState("");
@@ -98,8 +133,37 @@ export default function XRayPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resultsSectionRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const sampleFetchAbortRef = useRef<AbortController | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
 
   const activeResult = localResult ?? lastScanResult;
+
+  const setPreviewFromFile = useCallback((file: File | null, label?: string) => {
+    if (previewUrlRef.current?.startsWith("blob:")) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+    previewUrlRef.current = null;
+    setPreviewScanId(null);
+    setIsPreviewExpanded(false);
+
+    if (
+      file &&
+      (file.type.startsWith("image/") ||
+        /\.(png|jpe?g|webp)$/i.test(file.name))
+    ) {
+      const objectUrl = URL.createObjectURL(file);
+      previewUrlRef.current = objectUrl;
+      setPreviewImageUrl(objectUrl);
+      setPreviewLabel(label || file.name);
+    } else {
+      setPreviewImageUrl(null);
+      setPreviewLabel("");
+    }
+  }, []);
+
+  const clearPreview = useCallback(() => {
+    setPreviewFromFile(null);
+  }, [setPreviewFromFile]);
 
   const storeLeakById = useMemo(() => {
     const map = new Map<string, MoneyLeak>();
@@ -111,12 +175,29 @@ export default function XRayPage() {
 
   useEffect(() => {
     return () => {
+      sampleFetchAbortRef.current?.abort();
       abortControllerRef.current?.abort();
+      if (previewUrlRef.current?.startsWith("blob:")) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
     };
   }, []);
 
+  useEffect(() => {
+    if (!isPreviewExpanded) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsPreviewExpanded(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isPreviewExpanded]);
+
   const executeScan = useCallback(
     async (payload: LastRequestPayload) => {
+      sampleFetchAbortRef.current?.abort();
+      sampleFetchAbortRef.current = null;
       abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
@@ -163,6 +244,10 @@ export default function XRayPage() {
           error?: string;
         };
 
+        if (controller.signal.aborted) {
+          return;
+        }
+
         if (!response.ok) {
           throw new Error(
             data.error || `Scan failed (${response.status}). Please retry.`
@@ -170,6 +255,9 @@ export default function XRayPage() {
         }
 
         setLocalResult(data);
+        setPreviewScanId(
+          payload.mode === "file" && previewUrlRef.current ? data.scanId : null
+        );
         addScanResult(data);
 
         window.setTimeout(() => {
@@ -195,6 +283,11 @@ export default function XRayPage() {
   );
 
   const handleRunDemoPack = (pack: DemoXRayPack) => {
+    clearPreview();
+    setSelectedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     setActiveDemoId(pack.id);
     setActiveTab("paste");
     setRawText(pack.rawText);
@@ -209,12 +302,69 @@ export default function XRayPage() {
     });
   };
 
+  const handleRunVisualSample = async (sample: VisualSamplePack) => {
+    if (isScanning) return;
+    sampleFetchAbortRef.current?.abort();
+    const fetchController = new AbortController();
+    sampleFetchAbortRef.current = fetchController;
+
+    setActiveDemoId(sample.id);
+    setActiveTab("upload");
+    setSourceLabel(sample.sourceLabel);
+    setScanError(null);
+    setIsScanning(true);
+
+    try {
+      const response = await fetch(sample.imagePath, {
+        signal: fetchController.signal,
+      });
+      if (!response.ok) {
+        throw new Error(`Could not load ${sample.label}.`);
+      }
+      const blob = await response.blob();
+      if (fetchController.signal.aborted) {
+        return;
+      }
+
+      const file = new File([blob], sample.fileName, { type: "image/png" });
+      if (sampleFetchAbortRef.current === fetchController) {
+        sampleFetchAbortRef.current = null;
+      }
+
+      setSelectedFile(file);
+      setPreviewFromFile(file, sample.sourceLabel);
+
+      await executeScan({
+        mode: "file",
+        file,
+        sourceLabel: sample.sourceLabel,
+        docTypeHint: sample.docTypeHint,
+        packId: sample.id,
+      });
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        fetchController.signal.aborted
+      ) {
+        return;
+      }
+      if (sampleFetchAbortRef.current === fetchController) {
+        sampleFetchAbortRef.current = null;
+        setIsScanning(false);
+      }
+      setScanError(
+        err instanceof Error ? err.message : "Could not load sample photo."
+      );
+    }
+  };
+
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
     setSelectedFile(file);
     setSourceLabel(file.name);
     setActiveDemoId(null);
     setScanError(null);
+    setPreviewFromFile(file, file.name);
   };
 
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
@@ -238,6 +388,7 @@ export default function XRayPage() {
   const handlePasteSubmit = () => {
     const trimmed = rawText.trim();
     if (!trimmed || isScanning) return;
+    clearPreview();
     void executeScan({
       mode: "text",
       rawText: trimmed,
@@ -285,6 +436,31 @@ export default function XRayPage() {
                     <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
                   )}
                   <span>{SAMPLE_SHORT_LABELS[pack.id] ?? pack.title}</span>
+                </motion.button>
+              );
+            })}
+            {VISUAL_PHOTO_SAMPLES.map((sample) => {
+              const isActive = activeDemoId === sample.id;
+              const isRunning = isScanning && isActive;
+              return (
+                <motion.button
+                  key={sample.id}
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  disabled={isScanning}
+                  onClick={() => void handleRunVisualSample(sample)}
+                  className={`min-h-[38px] px-3.5 rounded-full text-[13px] font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
+                    isActive
+                      ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                      : "bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                  }`}
+                >
+                  {isRunning ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2} />
+                  ) : (
+                    <ImageIcon className="h-3.5 w-3.5 opacity-80" strokeWidth={1.7} />
+                  )}
+                  <span>{sample.label}</span>
                 </motion.button>
               );
             })}
@@ -370,11 +546,28 @@ export default function XRayPage() {
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 {selectedFile ? (
-                  <div className="inline-flex items-center gap-2 rounded-[9px] bg-[var(--bg-well)] border border-[var(--border-hairline)] px-3 py-1.5 min-w-0">
-                    <FileCheck2
-                      className="h-4 w-4 text-[var(--safe)] shrink-0"
-                      strokeWidth={1.7}
-                    />
+                  <div className="inline-flex items-center gap-2.5 rounded-[10px] bg-[var(--bg-well)] border border-[var(--border-hairline)] px-2.5 py-1.5 min-w-0">
+                    {previewImageUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => setIsPreviewExpanded(true)}
+                        aria-label="Inspect uploaded bill photo"
+                        className="relative h-9 w-9 rounded-lg overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-surface-elevated)] shrink-0 cursor-pointer"
+                      >
+                        <Image
+                          src={previewImageUrl}
+                          alt={previewLabel || selectedFile.name}
+                          fill
+                          unoptimized
+                          className="object-cover"
+                        />
+                      </button>
+                    ) : (
+                      <FileCheck2
+                        className="h-4 w-4 text-[var(--safe)] shrink-0"
+                        strokeWidth={1.7}
+                      />
+                    )}
                     <span className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
                       {selectedFile.name}
                     </span>
@@ -382,6 +575,7 @@ export default function XRayPage() {
                       type="button"
                       onClick={() => {
                         setSelectedFile(null);
+                        clearPreview();
                         if (fileInputRef.current) fileInputRef.current.value = "";
                       }}
                       aria-label="Remove file"
@@ -569,12 +763,63 @@ export default function XRayPage() {
 
                 <div className="px-4 sm:px-5 py-2 border-t border-[var(--border-hairline)] bg-[var(--bg-well)]/60 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-muted)]">
                   <span className="truncate">{activeResult.sourceLabel}</span>
-                  {activeResult.prismLatencyMs > 0 && (
-                    <span className="tabular-nums shrink-0 text-[var(--prism)]">
-                      Prism · {activeResult.prismLatencyMs}ms
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {activeResult.productsUsed.includes("Document AI") && (
+                      <span className="text-[var(--safe)] font-medium">
+                        Document AI
+                      </span>
+                    )}
+                    {!activeResult.productsUsed.includes("Document AI") &&
+                      activeResult.productsUsed.includes("Token Factory") && (
+                        <span className="text-[var(--safe)] font-medium">
+                          Token Factory
+                        </span>
+                      )}
+                    {activeResult.prismLatencyMs > 0 && (
+                      <span className="tabular-nums text-[var(--prism)]">
+                        Prism · {activeResult.prismLatencyMs}ms
+                      </span>
+                    )}
+                  </div>
                 </div>
+
+                {previewImageUrl && previewScanId === activeResult.scanId && (
+                  <div className="px-4 sm:px-5 py-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-3 bg-[var(--bg-surface-elevated)]/60">
+                    <button
+                      type="button"
+                      onClick={() => setIsPreviewExpanded(true)}
+                      className="flex items-center gap-3 min-w-0 text-left group cursor-pointer"
+                    >
+                      <div className="relative h-14 w-12 rounded-xl overflow-hidden border border-[var(--border-strong)] bg-[var(--bg-well)] shrink-0">
+                        <Image
+                          src={previewImageUrl}
+                          alt={previewLabel || activeResult.sourceLabel}
+                          fill
+                          unoptimized
+                          className="object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-semibold text-[var(--ink-primary)] truncate">
+                          {previewLabel || activeResult.sourceLabel}
+                        </div>
+                        <div className="mt-0.5 text-[11.5px] text-[var(--ink-muted)] inline-flex items-center gap-1">
+                          <Maximize2 className="h-3 w-3" strokeWidth={1.7} />
+                          <span>Expand photo</span>
+                        </div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={clearPreview}
+                      aria-label="Dismiss photo preview"
+                      className="h-8 w-8 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    </button>
+                  </div>
+                )}
               </section>
 
               {/* Convenience Tax Card */}
@@ -779,6 +1024,55 @@ export default function XRayPage() {
                   </ul>
                 </section>
               )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Fullscreen Bill Photo Lightbox */}
+        <AnimatePresence>
+          {isPreviewExpanded && previewImageUrl && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setIsPreviewExpanded(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Bill photo preview"
+              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs p-4 sm:p-6 flex items-center justify-center"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-lg rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-strong)] overflow-hidden shadow-xl"
+              >
+                <div className="px-4 py-2.5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
+                  <span className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                    {previewLabel || "Bill Photo"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewExpanded(false)}
+                    aria-label="Close preview"
+                    className="h-8 w-8 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.8} />
+                  </button>
+                </div>
+                <div className="relative w-full h-[70vh] max-h-[600px] bg-[var(--bg-well)]">
+                  <Image
+                    src={previewImageUrl}
+                    alt={previewLabel || "Scanned bill photo"}
+                    fill
+                    unoptimized
+                    className="object-contain p-2"
+                  />
+                </div>
+              </motion.div>
             </motion.div>
           )}
         </AnimatePresence>

@@ -3,16 +3,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   ChevronDown,
   Copy,
   ExternalLink,
+  Landmark,
   Loader2,
+  MessageCircle,
   Pause,
   Play,
   RefreshCw,
   Scale,
+  Smartphone,
   Volume2,
   X,
 } from "lucide-react";
@@ -274,12 +278,35 @@ function RecoveryDrawerPanel({
   };
 
   const mailtoHref = kit
-    ? `mailto:${encodeURIComponent(
-        extractEmailAddress(kit.recipientHint)
+    ? `mailto:${extractEmailAddress(
+        kit.recipientHint
       )}?subject=${encodeURIComponent(kit.subject)}&body=${encodeURIComponent(
         emailBody
       )}`
     : "#";
+
+  const whatsappHelplineHref = `https://wa.me/918800001915?text=${encodeURIComponent(
+    `Hi National Consumer Helpline (1915), I want to file a billing dispute:\nMerchant: ${leak.merchant}\nAmount: ${formatINR(leak.amountInr)}${leak.isRecurringMonthly ? "/month" : ""}\nDate: ${leak.detectedDate}${leak.transactionRef ? `\nRef: ${leak.transactionRef}` : ""}\nSummary: ${leak.summary}`
+  )}`;
+
+  const upiRevokeApps = [
+    {
+      label: "Google Pay",
+      href: "intent://upi/#Intent;scheme=tez;package=com.google.android.apps.nbu.paisa.user;S.browser_fallback_url=https%3A%2F%2Fpay.google.com%2Fabout%2F;end",
+    },
+    {
+      label: "PhonePe",
+      href: "intent://#Intent;scheme=phonepe;package=com.phonepe.app;S.browser_fallback_url=https%3A%2F%2Fwww.phonepe.com%2F;end",
+    },
+    {
+      label: "Paytm",
+      href: "intent://#Intent;scheme=paytmmp;package=net.one97.paytm;S.browser_fallback_url=https%3A%2F%2Fpaytm.com%2F;end",
+    },
+    {
+      label: "NPCI UPI Help",
+      href: "https://www.npci.org.in/what-we-do/upi/dispute-redressal-mechanism",
+    },
+  ] as const;
 
   const tabs: { id: DrawerTab; label: string }[] = [
     { id: "email", label: "Email" },
@@ -523,6 +550,75 @@ function RecoveryDrawerPanel({
           {/* Tab 2: Revoke */}
           {kit && activeTab === "revoke" && (
             <div className="space-y-3">
+              {/* 1-Tap UPI App Deep Links */}
+              <div className="editorial-card p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12.5px] font-semibold text-[var(--ink-primary)]">
+                    Open UPI App to Cancel AutoPay
+                  </span>
+                  <Smartphone
+                    className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0"
+                    strokeWidth={1.7}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {upiRevokeApps.map((app) => (
+                    <a
+                      key={app.label}
+                      href={app.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="h-10 px-3 rounded-[10px] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-well)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-center justify-between gap-1.5 text-[12.5px] font-medium text-[var(--ink-primary)] transition-colors"
+                    >
+                      <span className="truncate">{app.label}</span>
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0"
+                        strokeWidth={1.8}
+                      />
+                    </a>
+                  ))}
+                </div>
+
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  App links open on mobile; use NPCI UPI Help on desktop.
+                </p>
+              </div>
+
+              {/* 1-Tap Official Escalation Buttons */}
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={whatsappHelplineHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-[12px] bg-[var(--safe-bg)] hover:opacity-90 border border-[var(--safe-border)] p-3 flex flex-col justify-between gap-1.5 transition-opacity"
+                >
+                  <div className="flex items-center justify-between gap-1.5 text-[var(--safe)]">
+                    <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" strokeWidth={1.7} />
+                  </div>
+                  <div className="text-[12px] font-semibold leading-snug text-[var(--ink-primary)]">
+                    WhatsApp Consumer Helpline (1915)
+                  </div>
+                </a>
+
+                <a
+                  href="https://cms.rbi.org.in"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-[12px] bg-[var(--warn-bg)] hover:opacity-90 border border-[var(--warn-border)] p-3 flex flex-col justify-between gap-1.5 transition-opacity"
+                >
+                  <div className="flex items-center justify-between gap-1.5 text-[var(--warn)]">
+                    <Landmark className="h-4 w-4 shrink-0" strokeWidth={1.8} />
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" strokeWidth={1.7} />
+                  </div>
+                  <div className="text-[12px] font-semibold leading-snug text-[var(--ink-primary)]">
+                    RBI Ombudsman Portal
+                  </div>
+                </a>
+              </div>
+
+              {/* Numbered Revocation Steps */}
               <div className="editorial-card p-4">
                 <ol className="space-y-2.5">
                   {kit.upiRevocationSteps.map((step, index) => (

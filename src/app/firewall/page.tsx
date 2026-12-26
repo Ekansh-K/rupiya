@@ -1,6 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
@@ -10,6 +18,7 @@ import {
   Mic,
   Pause,
   Play,
+  SendHorizontal,
   Square,
   X,
 } from "lucide-react";
@@ -25,6 +34,7 @@ import {
   SUPPORTED_LANGUAGES,
   type FirewallEvaluation,
   type FirewallPersonaId,
+  type FirewallTurn,
   type IndianLanguageCode,
 } from "@/types/chupkese";
 
@@ -66,6 +76,11 @@ const QUICK_SAMPLES: QuickFirewallSample[] = [
     text: "Thinking of buying ₹3,200 sneakers on a weekend flash sale even though my current pair is fine. Should I buy them?",
   },
 ];
+
+const FOLLOWUP_CHIPS = [
+  "I need it for work",
+  "What if I wait till salary?",
+] as const;
 
 const SPRING_PILL = { type: "spring" as const, stiffness: 460, damping: 34 };
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -109,6 +124,71 @@ function formatRemainingCooldown(
   return `${hours}h left`;
 }
 
+function FirewallQueryHandler({
+  onQuery,
+}: {
+  onQuery: (combined: string) => void;
+}) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const lastProcessedQueryRef = useRef<string | null>(null);
+  const onQueryRef = useRef(onQuery);
+
+  useEffect(() => {
+    onQueryRef.current = onQuery;
+  }, [onQuery]);
+
+  useEffect(() => {
+    const prefill = searchParams.get("prefill")?.trim() ?? "";
+    const sharedTitle = searchParams.get("shared_title")?.trim() ?? "";
+    const sharedText = searchParams.get("shared_text")?.trim() ?? "";
+    const sharedUrl = searchParams.get("shared_url")?.trim() ?? "";
+
+    let combined = "";
+    if (prefill) {
+      combined = prefill;
+    } else if (sharedTitle || sharedText || sharedUrl) {
+      const parts: string[] = [];
+      if (sharedTitle && !sharedText.includes(sharedTitle)) {
+        parts.push(sharedTitle);
+      }
+      if (sharedText) {
+        parts.push(sharedText);
+      }
+      if (sharedUrl && !sharedText.includes(sharedUrl)) {
+        parts.push(sharedUrl);
+      }
+      combined = parts.join(" — ").trim();
+    }
+
+    if (!combined) {
+      lastProcessedQueryRef.current = null;
+      return;
+    }
+
+    const normalizedQuery = new URLSearchParams({
+      prefill,
+      shared_title: sharedTitle,
+      shared_text: sharedText,
+      shared_url: sharedUrl,
+    }).toString();
+
+    if (lastProcessedQueryRef.current === normalizedQuery) return;
+
+    const timerId = window.setTimeout(() => {
+      if (lastProcessedQueryRef.current === normalizedQuery) return;
+      lastProcessedQueryRef.current = normalizedQuery;
+      router.replace(pathname, { scroll: false });
+      onQueryRef.current(combined);
+    }, 0);
+
+    return () => window.clearTimeout(timerId);
+  }, [searchParams, router, pathname]);
+
+  return null;
+}
+
 export default function FirewallPage() {
   const {
     language,
@@ -137,6 +217,18 @@ export default function FirewallPage() {
   const [parkedEvalIds, setParkedEvalIds] = useState<Record<string, boolean>>(
     {}
   );
+
+  // Multi-turn follow-up debate state
+  const [debateTurns, setDebateTurns] = useState<FirewallTurn[]>([]);
+  const [followUpInput, setFollowUpInput] = useState("");
+  const [followUpLoading, setFollowUpLoading] = useState(false);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
+  const [playingTurnIdx, setPlayingTurnIdx] = useState<number | null>(null);
+  const turnAudioRef = useRef<HTMLAudioElement | null>(null);
+  const switchingTurnRef = useRef(false);
+  const pendingTurnIdxRef = useRef<number | null>(null);
+  const followUpAbortRef = useRef<AbortController | null>(null);
+  const activeEvalIdRef = useRef<string | null>(activeEval?.id ?? null);
 
   // Compact income editor
   const [editingReality, setEditingReality] = useState(false);
@@ -176,12 +268,70 @@ export default function FirewallPage() {
   }, []);
 
   useEffect(() => {
+    activeEvalIdRef.current = activeEval?.id ?? null;
+  }, [activeEval?.id]);
+
+  useEffect(() => {
     return () => {
+      followUpAbortRef.current?.abort();
       if (recordTimerRef.current) clearInterval(recordTimerRef.current);
       if (mediaStreamRef.current) {
         mediaStreamRef.current.getTracks().forEach((t) => t.stop());
       }
     };
+  }, []);
+
+  const stopAllAudio = useCallback(() => {
+    switchingTurnRef.current = false;
+    pendingTurnIdxRef.current = null;
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    if (turnAudioRef.current) {
+      turnAudioRef.current.pause();
+    }
+    setIsPlaying(false);
+    setPlayingTurnIdx(null);
+  }, []);
+
+  const abortInFlightFollowUp = useCallback(() => {
+    if (followUpAbortRef.current) {
+      followUpAbortRef.current.abort();
+      followUpAbortRef.current = null;
+    }
+    setFollowUpLoading(false);
+  }, []);
+
+  const playTurnAudio = useCallback((idx: number, audioDataUrl: string) => {
+    const turnAudio = turnAudioRef.current;
+    if (!turnAudio) return;
+
+    if (audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    }
+
+    switchingTurnRef.current = true;
+    pendingTurnIdxRef.current = idx;
+    setPlayingTurnIdx(idx);
+
+    turnAudio.src = audioDataUrl;
+    turnAudio.load();
+    turnAudio
+      .play()
+      .then(() => {
+        if (pendingTurnIdxRef.current === idx) {
+          switchingTurnRef.current = false;
+          setPlayingTurnIdx(idx);
+        }
+      })
+      .catch(() => {
+        if (pendingTurnIdxRef.current === idx) {
+          switchingTurnRef.current = false;
+          pendingTurnIdxRef.current = null;
+          setPlayingTurnIdx(null);
+        }
+      });
   }, []);
 
   useEffect(() => {
@@ -205,6 +355,12 @@ export default function FirewallPage() {
     const audio = audioRef.current;
     if (!audio || !activeEval?.audioDataUrl) return;
     if (audio.paused) {
+      if (turnAudioRef.current && !turnAudioRef.current.paused) {
+        switchingTurnRef.current = false;
+        pendingTurnIdxRef.current = null;
+        turnAudioRef.current.pause();
+        setPlayingTurnIdx(null);
+      }
       audio
         .play()
         .then(() => setIsPlaying(true))
@@ -214,6 +370,24 @@ export default function FirewallPage() {
       setIsPlaying(false);
     }
   }, [activeEval]);
+
+  const toggleTurnAudio = useCallback(
+    (idx: number, audioDataUrl?: string | null) => {
+      const turnAudio = turnAudioRef.current;
+      if (!turnAudio || !audioDataUrl) return;
+
+      if (playingTurnIdx === idx && !turnAudio.paused) {
+        switchingTurnRef.current = false;
+        pendingTurnIdxRef.current = null;
+        turnAudio.pause();
+        setPlayingTurnIdx(null);
+        return;
+      }
+
+      playTurnAudio(idx, audioDataUrl);
+    },
+    [playingTurnIdx, playTurnAudio]
+  );
 
   const evaluateText = useCallback(
     async (
@@ -230,6 +404,8 @@ export default function FirewallPage() {
       const personaToUse = personaOverride ?? selectedPersona;
       const langToUse = langParam ?? selectedLang;
 
+      stopAllAudio();
+      abortInFlightFollowUp();
       setLoading(true);
       setErrorMsg(null);
       setMicError(null);
@@ -255,9 +431,14 @@ export default function FirewallPage() {
           throw new Error(data.error || "Could not evaluate this purchase.");
         }
 
-        setIsPlaying(false);
+        stopAllAudio();
+        abortInFlightFollowUp();
         setAudioCurrent(0);
         setAudioDuration(0);
+        setDebateTurns([]);
+        setFollowUpInput("");
+        setFollowUpError(null);
+        activeEvalIdRef.current = data.id;
         setSelectedEval(data);
         addFirewallEvaluation(data);
       } catch (err) {
@@ -274,11 +455,15 @@ export default function FirewallPage() {
       profile,
       totalMonthlyLeaksInr,
       addFirewallEvaluation,
+      stopAllAudio,
+      abortInFlightFollowUp,
     ]
   );
 
   const evaluateAudioBlob = useCallback(
     async (blob: Blob) => {
+      stopAllAudio();
+      abortInFlightFollowUp();
       setLoading(true);
       setErrorMsg(null);
 
@@ -310,9 +495,14 @@ export default function FirewallPage() {
         }
 
         setQueryText(data.queryText);
-        setIsPlaying(false);
+        stopAllAudio();
+        abortInFlightFollowUp();
         setAudioCurrent(0);
         setAudioDuration(0);
+        setDebateTurns([]);
+        setFollowUpInput("");
+        setFollowUpError(null);
+        activeEvalIdRef.current = data.id;
         setSelectedEval(data);
         addFirewallEvaluation(data);
       } catch (err) {
@@ -329,6 +519,123 @@ export default function FirewallPage() {
       profile,
       totalMonthlyLeaksInr,
       addFirewallEvaluation,
+      stopAllAudio,
+      abortInFlightFollowUp,
+    ]
+  );
+
+  const handleUrlQuery = useCallback(
+    (combined: string) => {
+      setQueryText(combined);
+      void evaluateText(combined);
+    },
+    [evaluateText]
+  );
+
+  const handleFollowUpSubmit = useCallback(
+    async (replyText: string) => {
+      const trimmed = replyText.trim();
+      if (!trimmed || !activeEval || followUpLoading) return;
+
+      const evalId = activeEval.id;
+      activeEvalIdRef.current = evalId;
+
+      followUpAbortRef.current?.abort();
+      const controller = new AbortController();
+      followUpAbortRef.current = controller;
+
+      setFollowUpLoading(true);
+      setFollowUpError(null);
+
+      const historyPayload: FirewallTurn[] = [
+        { role: "user", content: activeEval.queryText },
+        {
+          role: "assistant",
+          content: activeEval.personaResponseNative,
+          englishContent: activeEval.personaResponseEnglish,
+        },
+        ...debateTurns.map((turn) => ({
+          role: turn.role,
+          content: turn.content,
+          englishContent: turn.englishContent,
+        })),
+      ];
+
+      const userTurn: FirewallTurn = { role: "user", content: trimmed };
+      const assistantTurnIdx = debateTurns.length + 1;
+
+      setDebateTurns((prev) => [...prev, userTurn]);
+      setFollowUpInput("");
+
+      try {
+        const response = await fetch("/api/firewall", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            queryText: trimmed,
+            persona: activeEval.persona,
+            language: selectedLang,
+            profile,
+            monthlyLeaksInr: totalMonthlyLeaksInr,
+            history: historyPayload,
+            itemName: activeEval.itemName,
+            estimatedPriceInr: activeEval.estimatedPriceInr,
+          }),
+          signal: controller.signal,
+        });
+
+        const data = (await response.json()) as FirewallEvaluation & {
+          error?: string;
+        };
+
+        if (controller.signal.aborted || activeEvalIdRef.current !== evalId) {
+          return;
+        }
+
+        if (!response.ok || data.error) {
+          throw new Error(data.error || "Could not send follow-up.");
+        }
+
+        const assistantTurn: FirewallTurn = {
+          role: "assistant",
+          content: data.personaResponseNative,
+          englishContent: data.personaResponseEnglish,
+          audioDataUrl: data.audioDataUrl ?? null,
+        };
+
+        setDebateTurns((prev) => [...prev, assistantTurn]);
+
+        if (assistantTurn.audioDataUrl) {
+          playTurnAudio(assistantTurnIdx, assistantTurn.audioDataUrl);
+        }
+      } catch (err) {
+        if (
+          (err instanceof DOMException && err.name === "AbortError") ||
+          controller.signal.aborted ||
+          activeEvalIdRef.current !== evalId
+        ) {
+          return;
+        }
+        setDebateTurns((prev) => prev.slice(0, -1));
+        setFollowUpInput(trimmed);
+        setFollowUpError(
+          err instanceof Error ? err.message : "Could not send follow-up."
+        );
+      } finally {
+        if (followUpAbortRef.current === controller) {
+          followUpAbortRef.current = null;
+          setFollowUpLoading(false);
+        }
+      }
+    },
+    [
+      activeEval,
+      debateTurns,
+      followUpLoading,
+      selectedLang,
+      profile,
+      totalMonthlyLeaksInr,
+      playTurnAudio,
     ]
   );
 
@@ -345,6 +652,8 @@ export default function FirewallPage() {
   }, []);
 
   const startRecording = useCallback(async () => {
+    stopAllAudio();
+    abortInFlightFollowUp();
     setMicError(null);
     setErrorMsg(null);
 
@@ -404,9 +713,11 @@ export default function FirewallPage() {
       setMicError("Mic permission denied. Type your purchase below.");
       setIsRecording(false);
     }
-  }, [evaluateAudioBlob]);
+  }, [evaluateAudioBlob, stopAllAudio, abortInFlightFollowUp]);
 
   const handleSampleClick = (sample: QuickFirewallSample) => {
+    stopAllAudio();
+    abortInFlightFollowUp();
     setSelectedPersona(sample.persona);
     setLangOverride(sample.language);
     setQueryText(sample.text);
@@ -475,6 +786,9 @@ export default function FirewallPage() {
 
   return (
     <AppShell title="Firewall">
+      <Suspense fallback={null}>
+        <FirewallQueryHandler onQuery={handleUrlQuery} />
+      </Suspense>
       <div className="space-y-5">
         {/* 1. Persona Switcher — 3 Crisp Horizontal Tabs with Gliding Pill */}
         <section aria-label="Persona">
@@ -891,6 +1205,156 @@ export default function FirewallPage() {
                     </span>
                   </div>
                 )}
+
+                <audio
+                  ref={turnAudioRef}
+                  preload="metadata"
+                  onPlay={() => {
+                    switchingTurnRef.current = false;
+                    if (pendingTurnIdxRef.current !== null) {
+                      setPlayingTurnIdx(pendingTurnIdxRef.current);
+                    }
+                  }}
+                  onEnded={() => {
+                    switchingTurnRef.current = false;
+                    pendingTurnIdxRef.current = null;
+                    setPlayingTurnIdx(null);
+                  }}
+                  onPause={() => {
+                    if (switchingTurnRef.current) return;
+                    setPlayingTurnIdx(null);
+                  }}
+                  className="hidden"
+                />
+
+                {/* Multi-Turn Follow-Up Debate */}
+                <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2.5">
+                  {debateTurns.length > 0 && (
+                    <div className="space-y-2">
+                      {debateTurns.map((turn, idx) =>
+                        turn.role === "user" ? (
+                          <div key={`turn-${idx}`} className="flex justify-end">
+                            <div className="max-w-[85%] rounded-[10px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] px-3 py-1.5 text-[13px] leading-snug">
+                              {turn.content}
+                            </div>
+                          </div>
+                        ) : (
+                          <div
+                            key={`turn-${idx}`}
+                            className="rounded-[10px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] p-3 space-y-2"
+                          >
+                            <p className="text-[13.5px] leading-relaxed text-[var(--ink-primary)]">
+                              {turn.content}
+                            </p>
+                            {turn.englishContent &&
+                              turn.englishContent.trim() !==
+                                turn.content.trim() && (
+                                <p className="text-[12px] leading-relaxed text-[var(--ink-muted)]">
+                                  {turn.englishContent}
+                                </p>
+                              )}
+                            {turn.audioDataUrl && (
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <motion.button
+                                  type="button"
+                                  whileTap={{ scale: 0.96 }}
+                                  onClick={() =>
+                                    toggleTurnAudio(idx, turn.audioDataUrl)
+                                  }
+                                  className="min-h-[30px] px-3 rounded-full bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[11.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  {playingTurnIdx === idx ? (
+                                    <>
+                                      <Pause
+                                        className="h-3 w-3"
+                                        strokeWidth={2}
+                                      />
+                                      <span>Pause</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Play
+                                        className="h-3 w-3"
+                                        strokeWidth={2}
+                                      />
+                                      <span>Play Voice</span>
+                                    </>
+                                  )}
+                                </motion.button>
+                                <span className="text-[11px] text-[var(--ink-muted)]">
+                                  Bulbul v4
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      )}
+                    </div>
+                  )}
+
+                  {/* 2 Compact Follow-Up Chips */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {FOLLOWUP_CHIPS.map((chip) => (
+                      <motion.button
+                        key={chip}
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        disabled={followUpLoading}
+                        onClick={() => void handleFollowUpSubmit(chip)}
+                        className="h-7 px-2.5 rounded-full bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        {chip}
+                      </motion.button>
+                    ))}
+                  </div>
+
+                  {/* Single-line Follow-Up Input */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleFollowUpSubmit(followUpInput);
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={followUpInput}
+                      onChange={(e) => setFollowUpInput(e.target.value)}
+                      disabled={followUpLoading}
+                      placeholder="Reply back..."
+                      className="flex-1 min-w-0 h-9 px-3 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] focus:border-[var(--border-strong)] text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none disabled:opacity-60"
+                    />
+                    <motion.button
+                      type="submit"
+                      whileTap={{ scale: 0.95 }}
+                      disabled={followUpLoading || !followUpInput.trim()}
+                      aria-label="Send reply"
+                      className="h-9 w-9 rounded-[9px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] disabled:opacity-45 text-[var(--btn-primary-ink)] inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    >
+                      {followUpLoading ? (
+                        <Loader2
+                          className="h-3.5 w-3.5 animate-spin"
+                          strokeWidth={2}
+                        />
+                      ) : (
+                        <SendHorizontal
+                          className="h-3.5 w-3.5"
+                          strokeWidth={1.9}
+                        />
+                      )}
+                    </motion.button>
+                  </form>
+
+                  {followUpError && (
+                    <div className="text-[12px] text-[var(--danger)] flex items-center gap-1.5">
+                      <AlertTriangle
+                        className="h-3.5 w-3.5 shrink-0"
+                        strokeWidth={1.7}
+                      />
+                      <span>{followUpError}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* 1 Clear Primary Button */}

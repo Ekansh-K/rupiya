@@ -7,26 +7,22 @@ interface RupiyaLogoProps {
 }
 
 /**
- * Canonical Rupiya Sculpted Jade Ribbon ₹ emblem (Option 1).
+ * Frameless transparent Sculpted Jade Ribbon ₹ emblem (no outer box or border).
  */
 export function RupiyaLogo({
   size = 34,
   className = "",
 }: RupiyaLogoProps) {
   return (
-    <span
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src="/rupiya-mark.png"
+      alt="Rupiya"
+      width={size}
+      height={size}
       style={{ width: size, height: size }}
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[26%] bg-[#16221B] shadow-[inset_0_0_0_1px_rgba(163,177,138,0.28)] ${className}`}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/rupiya-logo-jade.png"
-        alt="Rupiya"
-        width={size}
-        height={size}
-        className="h-full w-full object-cover select-none"
-        draggable={false}
-      />
-    </span>
+      className={`shrink-0 object-contain select-none drop-shadow-[0_1px_2px_rgba(17,26,21,0.18)] ${className}`}
+      draggable={false}
+    />
   );
 }

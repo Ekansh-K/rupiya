@@ -11,6 +11,7 @@ import {
 import { lumpSumToSipValue, monthlyLeakToSipValue } from "@/lib/finance";
 import {
   SUPPORTED_LANGUAGES,
+  type ActivityTransaction,
   type ConvenienceTaxBreakdown,
   type IndianLanguageCode,
   type LeakCategory,
@@ -41,6 +42,14 @@ const VALID_LEAK_CATEGORIES: ReadonlyArray<LeakCategory> = [
   "bill_overcharge",
   "illegal_service_charge",
   "missed_tax_reimbursement",
+];
+
+const VALID_PAYMENT_RAILS: ReadonlyArray<ActivityTransaction["paymentRail"]> = [
+  "UPI",
+  "UPI AutoPay",
+  "Card",
+  "NetBanking",
+  "Cash",
 ];
 
 const VALID_LANGUAGES = new Set<IndianLanguageCode>(
@@ -81,6 +90,67 @@ function normalizeCategory(value: unknown): LeakCategory {
     return value as LeakCategory;
   }
   return "bill_overcharge";
+}
+
+function normalizePaymentRail(
+  value: unknown,
+  fallback: ActivityTransaction["paymentRail"] = "UPI"
+): ActivityTransaction["paymentRail"] {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if ((VALID_PAYMENT_RAILS as readonly string[]).includes(trimmed)) {
+      return trimmed as ActivityTransaction["paymentRail"];
+    }
+    const lower = trimmed.toLowerCase();
+    if (lower.includes("autopay") || lower.includes("mandate")) {
+      return "UPI AutoPay";
+    }
+    if (lower.includes("card")) return "Card";
+    if (
+      lower.includes("net") ||
+      lower.includes("neft") ||
+      lower.includes("imps") ||
+      lower.includes("rtgs")
+    ) {
+      return "NetBanking";
+    }
+    if (lower.includes("cash")) return "Cash";
+    if (lower.includes("upi")) return "UPI";
+  }
+  return fallback;
+}
+
+function normalizeMerchantKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function findMatchingLeak(
+  merchant: string,
+  amountInr: number,
+  isLeakFlag: boolean,
+  leaks: MoneyLeak[]
+): MoneyLeak | undefined {
+  const mKey = normalizeMerchantKey(merchant);
+  if (mKey) {
+    const exactMatch = leaks.find((l) => {
+      const lKey = normalizeMerchantKey(l.merchant);
+      const merchantMatches =
+        lKey.length > 0 && (lKey.includes(mKey) || mKey.includes(lKey));
+      return merchantMatches && Math.abs(l.amountInr - amountInr) <= 1;
+    });
+    if (exactMatch) return exactMatch;
+  }
+  if (isLeakFlag) {
+    if (mKey) {
+      const merchantOnly = leaks.find((l) => {
+        const lKey = normalizeMerchantKey(l.merchant);
+        return lKey.length > 0 && (lKey.includes(mKey) || mKey.includes(lKey));
+      });
+      if (merchantOnly) return merchantOnly;
+    }
+    return leaks.find((l) => Math.abs(l.amountInr - amountInr) <= 1);
+  }
+  return undefined;
 }
 
 function safeNumber(value: unknown, fallback = 0): number {
@@ -168,9 +238,20 @@ interface RawExtractedWarranty {
   daysLeftReturn?: unknown;
 }
 
+interface RawExtractedTransaction {
+  merchant?: unknown;
+  amountInr?: unknown;
+  date?: unknown;
+  paymentRail?: unknown;
+  category?: unknown;
+  isLeak?: unknown;
+  note?: unknown;
+}
+
 interface RawXRayExtraction {
   docType?: unknown;
   leaks?: RawExtractedLeak[];
+  transactions?: RawExtractedTransaction[];
   convenienceTax?: RawExtractedConvenienceTax | null;
   warranties?: RawExtractedWarranty[];
 }
@@ -223,12 +304,24 @@ Return strictly this JSON schema (no markdown commentary outside JSON):
       "warrantyUntil": "YYYY-MM-DD",
       "daysLeftReturn": 7
     }
+  ],
+  "transactions": [
+    {
+      "merchant": "Merchant or payee name",
+      "amountInr": 499,
+      "date": "YYYY-MM-DD",
+      "paymentRail": "UPI" | "UPI AutoPay" | "Card" | "NetBanking" | "Cash",
+      "category": "Groceries / Transport / Utilities / Subscriptions / Dining / Shopping / Healthcare / Banking Fee",
+      "isLeak": false,
+      "note": "Brief 3-8 word summary of the charge"
+    }
   ]
 }
 
 Rules:
 - Populate "convenienceTax" ONLY if the document is a quick-commerce, food delivery, or ticketing checkout with fees; otherwise set "convenienceTax" to null.
 - Populate "warranties" if any electronics, appliance, gadget, or returnable product purchase appears; otherwise [].
+- Populate "transactions" with up to 12 transactions found in the statement/bill/SMS, including BOTH routine non-leak spends (e.g., Metro, Groceries, Utilities, Pharmacy) AND leaked charges. Set "isLeak": true only when the transaction matches a leak.
 - All numeric amounts must be plain INR numbers (no ₹ symbols or commas).
 - Include up to 6 highest-impact leaks sorted by financial impact.`;
 
@@ -338,7 +431,7 @@ ${extractedDocText.slice(0, 14000)}`;
         { role: "system", content: XRAY_SYSTEM_PROMPT },
         { role: "user", content: userPrompt },
       ],
-      { model: "sarvam-105b", maxTokens: 3000, temperature: 0.2 }
+      { model: "sarvam-105b", maxTokens: 3600, temperature: 0.2 }
     );
     addProduct(productsUsed, "Sarvam 105B");
 
@@ -353,7 +446,7 @@ ${extractedDocText.slice(0, 14000)}`;
             content: `${userPrompt}\n\nIMPORTANT: Return ONLY raw valid JSON with no markdown text before or after.`,
           },
         ],
-        { model: "sarvam-105b-conversations", maxTokens: 1800, temperature: 0.1 }
+        { model: "sarvam-105b-conversations", maxTokens: 2400, temperature: 0.1 }
       );
       extraction = extractJsonFromText<RawXRayExtraction>(fallbackResp.content);
     }
@@ -563,12 +656,77 @@ ${extractedDocText.slice(0, 14000)}`;
           )
         : 0;
 
+    // Normalize extracted transactions (linking leakId when matching a detected leak)
+    const rawTransactions = Array.isArray(extraction.transactions)
+      ? extraction.transactions.slice(0, 12)
+      : [];
+
+    const parsedTransactions: ActivityTransaction[] = rawTransactions
+      .map((item): ActivityTransaction | null => {
+        const merchant = safeString(item.merchant);
+        const amountInr = Math.round(safeNumber(item.amountInr, 0));
+        if (!merchant || amountInr <= 0) return null;
+
+        const flaggedAsLeak = Boolean(item.isLeak);
+        const matchedLeak = findMatchingLeak(
+          merchant,
+          amountInr,
+          flaggedAsLeak,
+          scoredLeaks
+        );
+        const defaultRail: ActivityTransaction["paymentRail"] =
+          matchedLeak?.category === "upi_autopay_trap"
+            ? "UPI AutoPay"
+            : matchedLeak?.category === "credit_card_fee"
+              ? "Card"
+              : "UPI";
+
+        return {
+          id: `txn_${crypto.randomUUID().slice(0, 8)}`,
+          merchant,
+          amountInr,
+          date: safeString(item.date, todayIso),
+          paymentRail: normalizePaymentRail(item.paymentRail, defaultRail),
+          category: safeString(
+            item.category,
+            matchedLeak ? matchedLeak.category.replace(/_/g, " ") : "General"
+          ),
+          isLeak: Boolean(flaggedAsLeak || matchedLeak),
+          ...(matchedLeak ? { leakId: matchedLeak.id } : {}),
+          source: sourceLabel,
+          note: safeString(item.note, matchedLeak?.title) || undefined,
+        };
+      })
+      .filter((t): t is ActivityTransaction => t !== null);
+
+    const transactions: ActivityTransaction[] =
+      parsedTransactions.length > 0
+        ? parsedTransactions
+        : finalLeaks.map((l) => ({
+            id: `txn_${l.id}`,
+            merchant: l.merchant,
+            amountInr: l.amountInr,
+            date: l.detectedDate,
+            paymentRail:
+              l.category === "upi_autopay_trap"
+                ? "UPI AutoPay"
+                : l.category === "credit_card_fee"
+                  ? "Card"
+                  : "UPI",
+            category: l.category.replace(/_/g, " "),
+            isLeak: true,
+            leakId: l.id,
+            source: sourceLabel,
+            note: l.title,
+          }));
+
     const result: XRayScanResult = {
       scanId: `scan_${crypto.randomUUID().slice(0, 8)}`,
       sourceLabel,
       docType,
       rawExtractedPreview: extractedDocText.trim().slice(0, 600),
       leaks: finalLeaks,
+      transactions,
       convenienceTax,
       warranties,
       totalMonthlyLeakInr,

@@ -108,6 +108,7 @@ export interface XRayScanResult {
   docType: "bank_statement" | "quick_commerce" | "hospital_bill" | "restaurant_bill" | "sms_alerts" | "handwritten_receipt";
   rawExtractedPreview: string;
   leaks: MoneyLeak[];
+  transactions?: ActivityTransaction[];
   convenienceTax?: ConvenienceTaxBreakdown | null;
   warranties: WarrantyItem[];
   totalMonthlyLeakInr: number;
@@ -116,6 +117,44 @@ export interface XRayScanResult {
   productsUsed: SarvamProductTag[];
   prismLatencyMs: number;
   scannedAt: string;
+}
+
+export interface ActivityTransaction {
+  id: string;
+  merchant: string;
+  amountInr: number;
+  date: string;
+  paymentRail: "UPI" | "UPI AutoPay" | "Card" | "NetBanking" | "Cash";
+  category: string;
+  isLeak: boolean;
+  leakId?: string;
+  source: string;
+  note?: string;
+}
+
+export interface IngestedSmsEvent {
+  id: string;
+  kind: "otp_checkout" | "autopay_leak" | "debit_leak" | "failed_upi" | "routine_debit";
+  rawSms: string;
+  sender: string;
+  merchant: string;
+  amountInr: number;
+  paymentRail: ActivityTransaction["paymentRail"];
+  summary: string;
+  prismRiskProb: number;
+  prismLatencyMs: number;
+  workHoursCost?: number;
+  leak?: MoneyLeak | null;
+  transaction: ActivityTransaction;
+  productsUsed: SarvamProductTag[];
+  receivedAt: string;
+}
+
+export interface FirewallTurn {
+  role: "user" | "assistant";
+  content: string;
+  englishContent?: string;
+  audioDataUrl?: string | null;
 }
 
 export interface RecoveryKit {

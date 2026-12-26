@@ -7,6 +7,7 @@ import {
   synthesizeBulbul,
   transcribeSaaras,
   translateMayura,
+  type ChatMessage,
   type PrismAnswer,
 } from "@/lib/sarvam";
 import {
@@ -143,6 +144,35 @@ function normalizeVerdict(raw: string): FirewallEvaluation["prism"]["verdict"] {
   return "cooldown_48h";
 }
 
+interface FirewallHistoryTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+function parseHistory(input: unknown): FirewallHistoryTurn[] {
+  let raw: unknown = input;
+  if (typeof input === "string" && input.trim()) {
+    try {
+      raw = JSON.parse(input);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(raw)) return [];
+
+  const turns: FirewallHistoryTurn[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const rec = entry as Record<string, unknown>;
+    const role = rec.role;
+    const content = safeString(rec.content);
+    if ((role === "user" || role === "assistant") && content) {
+      turns.push({ role, content: content.slice(0, 600) });
+    }
+  }
+  return turns.slice(-10);
+}
+
 function fallbackPriceFromText(text: string): number {
   const lakhMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:lakh|lac)/i);
   if (lakhMatch) return Math.round(Number(lakhMatch[1]) * 100000);
@@ -165,6 +195,9 @@ export async function POST(request: NextRequest) {
     let language: IndianLanguageCode = "hi-IN";
     let profile: UserFinancialProfile = { ...DEFAULT_PROFILE };
     let monthlyLeaksInr = 0;
+    let history: FirewallHistoryTurn[] = [];
+    let clientItemName = "";
+    let clientEstimatedPriceInr = 0;
 
     if (contentTypeHeader.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -177,6 +210,11 @@ export async function POST(request: NextRequest) {
       language = normalizeLanguage(formData.get("language"));
       profile = parseProfile(formData.get("profile"));
       monthlyLeaksInr = safeNumber(formData.get("monthlyLeaksInr"), 0);
+      history = parseHistory(formData.get("history"));
+      clientItemName = safeString(formData.get("itemName"));
+      clientEstimatedPriceInr = Math.round(
+        safeNumber(formData.get("estimatedPriceInr"), 0)
+      );
     } else {
       let body: Record<string, unknown>;
       try {
@@ -192,6 +230,11 @@ export async function POST(request: NextRequest) {
       language = normalizeLanguage(body.language);
       profile = parseProfile(body.profile);
       monthlyLeaksInr = safeNumber(body.monthlyLeaksInr, 0);
+      history = parseHistory(body.history);
+      clientItemName = safeString(body.itemName);
+      clientEstimatedPriceInr = Math.round(
+        safeNumber(body.estimatedPriceInr, 0)
+      );
     }
 
     const productsUsed: SarvamProductTag[] = [];
@@ -227,27 +270,48 @@ export async function POST(request: NextRequest) {
       SUPPORTED_LANGUAGES.find((l) => l.code === language) ??
       SUPPORTED_LANGUAGES[0];
 
-    // Step 1: Extract item + price AND run Sarvam Prism verdict in parallel
+    const isMultiTurn = history.length > 0;
+    const hasClientItemAnchor = isMultiTurn && Boolean(clientItemName);
+    const hasClientPriceAnchor = isMultiTurn && clientEstimatedPriceInr > 0;
+    const needsItemExtraction = !(hasClientItemAnchor && hasClientPriceAnchor);
+
+    const extractionInput = isMultiTurn
+      ? `Prior debate turns:\n${history
+          .map((t) => `${t.role === "user" ? "User" : "Advisor"}: ${t.content}`)
+          .join("\n")}\n\nLatest user message: ${queryText}`
+      : queryText;
+
+    const prismState: Record<string, unknown> = {
+      queryText,
+      monthlyIncomeInr: profile.monthlyIncomeInr,
+      monthlyLeaksInr,
+      savingsGoal: `${profile.savingsGoalName} (saved ${formatINR(profile.savingsGoalCurrentInr)} of ${formatINR(profile.savingsGoalTargetInr)})`,
+    };
+    if (isMultiTurn) {
+      prismState.conversationHistory = history;
+      prismState.isFollowUpDebateTurn = true;
+      if (hasClientItemAnchor) prismState.itemName = clientItemName;
+      if (hasClientPriceAnchor) {
+        prismState.estimatedPriceInr = clientEstimatedPriceInr;
+      }
+    }
+
+    // Step 1: Extract item + price (when not authoritatively anchored) AND run Sarvam Prism verdict in parallel
     const [extractRes, prismRes] = await Promise.all([
-      chatComplete(
-        [
-          {
-            role: "system",
-            content:
-              'Extract the item name and estimated INR price from the user\'s purchase query. Handle Hinglish/Indian slang like "7.5k", "12 hazaar", "1.2 lakh". If no price is stated, estimate a realistic Indian market price in INR. Return ONLY valid JSON: {"itemName": string, "estimatedPriceInr": number}.',
-          },
-          { role: "user", content: queryText },
-        ],
-        { model: "sarvam-105b-conversations", maxTokens: 350, temperature: 0.1 }
-      ),
-      prismDecide(
-        {
-          queryText,
-          monthlyIncomeInr: profile.monthlyIncomeInr,
-          monthlyLeaksInr,
-          savingsGoal: `${profile.savingsGoalName} (saved ${formatINR(profile.savingsGoalCurrentInr)} of ${formatINR(profile.savingsGoalTargetInr)})`,
-        },
-        {
+      needsItemExtraction
+        ? chatComplete(
+            [
+              {
+                role: "system",
+                content:
+                  'Extract the item name and estimated INR price being discussed from the user\'s purchase query (and prior debate turns if provided). Handle Hinglish/Indian slang like "7.5k", "12 hazaar", "1.2 lakh". If no price is stated, estimate a realistic Indian market price in INR. Return ONLY valid JSON: {"itemName": string, "estimatedPriceInr": number}.',
+              },
+              { role: "user", content: extractionInput },
+            ],
+            { model: "sarvam-105b-conversations", maxTokens: 350, temperature: 0.1 }
+          )
+        : Promise.resolve(null),
+      prismDecide(prismState, {
           will_regret: {
             type: "noul",
             instructions:
@@ -284,18 +348,29 @@ export async function POST(request: NextRequest) {
     addProduct(productsUsed, "Sarvam 105B");
     addProduct(productsUsed, "Sarvam Prism");
 
-    let itemName = "This Purchase";
-    let estimatedPriceInr = fallbackPriceFromText(queryText);
-    try {
-      const parsedItem = extractJsonFromText<{
-        itemName?: unknown;
-        estimatedPriceInr?: unknown;
-      }>(extractRes.content);
-      itemName = safeString(parsedItem.itemName, itemName);
-      const parsedPrice = safeNumber(parsedItem.estimatedPriceInr, 0);
-      if (parsedPrice > 0) estimatedPriceInr = Math.round(parsedPrice);
-    } catch {
-      // Keep fallback extracted price
+    let itemName = hasClientItemAnchor ? clientItemName : "This Purchase";
+    const fallbackPriceSource = isMultiTurn
+      ? [queryText, ...history.filter((t) => t.role === "user").map((t) => t.content)].join(" ")
+      : queryText;
+    let estimatedPriceInr = hasClientPriceAnchor
+      ? clientEstimatedPriceInr
+      : fallbackPriceFromText(fallbackPriceSource);
+    if (extractRes) {
+      try {
+        const parsedItem = extractJsonFromText<{
+          itemName?: unknown;
+          estimatedPriceInr?: unknown;
+        }>(extractRes.content);
+        if (!hasClientItemAnchor) {
+          itemName = safeString(parsedItem.itemName, itemName);
+        }
+        if (!hasClientPriceAnchor) {
+          const parsedPrice = safeNumber(parsedItem.estimatedPriceInr, 0);
+          if (parsedPrice > 0) estimatedPriceInr = Math.round(parsedPrice);
+        }
+      } catch {
+        // Keep fallback extracted price
+      }
     }
 
     const regretProbability = extractNoul(prismRes.answers.will_regret, 0.72);
@@ -316,30 +391,56 @@ export async function POST(request: NextRequest) {
     );
     const tenYearSipValueInr = lumpSumToSipValue(estimatedPriceInr);
 
-    // Step 3: Persona response in user's chosen language
-    const personaResp = await chatComplete(
-      [
-        {
-          role: "system",
-          content: `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall.
+    // Step 3: Persona response in user's chosen language (supports multi-turn debate)
+    const personaSystemContent = isMultiTurn
+      ? `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall, in an ongoing multi-turn debate with the user about buying ${itemName} (~${formatINR(estimatedPriceInr)}).
+Persona style: ${personaConfig.toneHint}
+Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
+Format rules:
+- Directly answer the user's latest comeback/excuse in character without repeating your earlier speech verbatim.
+- Strictly 2 to 3 punchy spoken sentences.
+- Ground your comeback using the real numbers (${workHoursCost} work hours, ${goalDelayDays} days delay to "${profile.savingsGoalName}", ${formatINR(tenYearSipValueInr)} in a 10-year 12% SIP) — cite at least two naturally.
+- Align clearly with the updated firewall verdict: "${verdict}" (regret ${Math.round(regretProbability * 100)}%, FOMO ${Math.round(fomoProbability * 100)}%, category ${spendCat.choice}, existing leaks ${formatINR(monthlyLeaksInr)}/month).
+- Output plain spoken prose ONLY: NO bullet points, NO markdown, NO emojis, NO quotation marks wrapping the reply.`
+      : `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall.
 Persona style: ${personaConfig.toneHint}
 Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
 Format rules:
 - Strictly 2 to 3 punchy spoken sentences.
 - Reference ALL THREE exact numbers: ${workHoursCost} work hours, ${goalDelayDays} days delay to "${profile.savingsGoalName}", and ${formatINR(tenYearSipValueInr)} in a 10-year 12% SIP.
 - Align clearly with the firewall verdict: "${verdict}".
-- Output plain spoken prose ONLY: NO bullet points, NO markdown, NO emojis, NO quotation marks wrapping the reply.`,
-        },
-        {
-          role: "user",
-          content: `User wants to buy: ${itemName} (~${formatINR(estimatedPriceInr)}).
+- Output plain spoken prose ONLY: NO bullet points, NO markdown, NO emojis, NO quotation marks wrapping the reply.`;
+
+    const personaMessages: ChatMessage[] = [
+      { role: "system", content: personaSystemContent },
+    ];
+
+    if (isMultiTurn) {
+      for (const turn of history) {
+        personaMessages.push({
+          role: turn.role,
+          content: turn.content,
+        });
+      }
+      personaMessages.push({
+        role: "user",
+        content: queryText,
+      });
+    } else {
+      personaMessages.push({
+        role: "user",
+        content: `User wants to buy: ${itemName} (~${formatINR(estimatedPriceInr)}).
 Original query: "${queryText}"
 Prism signals: regret ${Math.round(regretProbability * 100)}%, FOMO ${Math.round(fomoProbability * 100)}%, category ${spendCat.choice}, verdict ${verdict}.
 Existing monthly leaks: ${formatINR(monthlyLeaksInr)}/month.`,
-        },
-      ],
-      { model: "sarvam-105b-conversations", maxTokens: 400, temperature: 0.65 }
-    );
+      });
+    }
+
+    const personaResp = await chatComplete(personaMessages, {
+      model: "sarvam-105b-conversations",
+      maxTokens: 400,
+      temperature: 0.65,
+    });
 
     const personaResponseNative = personaResp.content
       .replace(/[*#_`~]/g, "")
