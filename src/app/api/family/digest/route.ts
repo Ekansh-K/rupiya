@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chatComplete, synthesizeBulbul, translateMayura } from "@/lib/sarvam";
 import { formatINR } from "@/lib/finance";
+import { guardApiRequest, safeErrorResponse } from "@/lib/security";
 import {
   SUPPORTED_LANGUAGES,
   type FamilyEntry,
@@ -41,6 +42,12 @@ interface DigestRequestBody {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = guardApiRequest(request, {
+    bucket: "family_digest",
+    maxBodyBytes: 32 * 1024,
+  });
+  if (guard.response) return guard.response;
+
   try {
     let body: DigestRequestBody;
     try {
@@ -48,7 +55,7 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON request body." },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
@@ -138,17 +145,21 @@ Rules:
       audioDataUrl = null;
     }
 
-    return NextResponse.json({
-      scriptNative,
-      scriptEnglish,
-      audioDataUrl,
-      productsUsed,
-    });
+    return NextResponse.json(
+      {
+        scriptNative,
+        scriptEnglish,
+        audioDataUrl,
+        productsUsed,
+      },
+      { headers: guard.headers }
+    );
   } catch (err) {
-    const message =
-      err instanceof Error
-        ? err.message
-        : "Failed to generate Sunday family audio digest.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeErrorResponse(
+      "family-digest",
+      err,
+      "Failed to generate Sunday family audio digest. Please try again.",
+      guard.headers
+    );
   }
 }

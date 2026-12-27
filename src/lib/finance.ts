@@ -1,4 +1,9 @@
-import type { FirewallPersonaId, LeakCategory } from "@/types/chupkese";
+import type {
+  FirewallDiscussionStyle,
+  FirewallPersonaId,
+  FirewallRebuttalStyle,
+  LeakCategory,
+} from "@/types/chupkese";
 
 export function formatINR(amount: number): string {
   const rounded = Math.round(amount);
@@ -100,3 +105,122 @@ export const FIREWALL_PERSONAS: FirewallPersonaConfig[] = [
     sampleQuote: "Wait 48 hours, buy guilt-free if you still want it.",
   },
 ];
+
+export interface DiscussionStyleOption {
+  id: FirewallDiscussionStyle;
+  label: string;
+  shortLabel: string;
+  description: string;
+  matchedPersona: FirewallPersonaId;
+}
+
+export const DISCUSSION_STYLE_OPTIONS: DiscussionStyleOption[] = [
+  {
+    id: "firm_disapproval",
+    label: "Firm disapproval",
+    shortLabel: "Firm & direct",
+    description: "Call me out bluntly when I'm rationalizing an impulse buy.",
+    matchedPersona: "indian_papa",
+  },
+  {
+    id: "cold_numbers",
+    label: "Hard numbers & math",
+    shortLabel: "Numbers first",
+    description: "Break it into work hours, hidden fees & 10-year SIP loss.",
+    matchedPersona: "ruthless_ca",
+  },
+  {
+    id: "gentle_pause",
+    label: "Calm perspective",
+    shortLabel: "Gentle pause",
+    description: "Talk me down without guilt and help me sleep on it.",
+    matchedPersona: "elder_sister",
+  },
+];
+
+export interface RebuttalStyleOption {
+  id: FirewallRebuttalStyle;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const REBUTTAL_STYLE_OPTIONS: RebuttalStyleOption[] = [
+  {
+    id: "challenge_excuses",
+    label: "Push back hard",
+    shortLabel: "Challenge excuses",
+    description: "Shut down fake-sale urgency and don't let me rationalize.",
+  },
+  {
+    id: "show_math",
+    label: "Counter with math",
+    shortLabel: "Opportunity cost",
+    description: "Turn every comeback into rupees & days added to my goal.",
+  },
+  {
+    id: "calm_questions",
+    label: "Reflective questions",
+    shortLabel: "Calm check-in",
+    description: "Ask grounding questions to test if I'll still want it in 48h.",
+  },
+];
+
+/**
+ * Deterministically maps behavioral discussion & rebuttal preferences
+ * to the best-fitting Firewall voice persona.
+ */
+export function resolveFirewallPersonaFromPreferences(
+  discussionStyle?: FirewallDiscussionStyle,
+  rebuttalStyle?: FirewallRebuttalStyle
+): FirewallPersonaId {
+  if (discussionStyle === "firm_disapproval") return "indian_papa";
+  if (discussionStyle === "cold_numbers") return "ruthless_ca";
+  if (discussionStyle === "gentle_pause") return "elder_sister";
+
+  if (rebuttalStyle === "show_math") return "ruthless_ca";
+  if (rebuttalStyle === "calm_questions") return "elder_sister";
+  return "indian_papa";
+}
+
+export function getPersonaConfig(id?: FirewallPersonaId): FirewallPersonaConfig {
+  return (
+    FIREWALL_PERSONAS.find((p) => p.id === id) ?? FIREWALL_PERSONAS[0]
+  );
+}
+
+/**
+ * Builds concrete behavioral coaching instructions injected into Sarvam 105B
+ * based on how the user asked to be spoken to and rebutted during setup.
+ */
+export function getRebuttalPromptDirective(
+  discussionStyle?: FirewallDiscussionStyle,
+  rebuttalStyle?: FirewallRebuttalStyle
+): string {
+  const discussionMap: Record<FirewallDiscussionStyle, string> = {
+    firm_disapproval:
+      "The user explicitly chose FIRM DISAPPROVAL — be unapologetically blunt, cut through weak justifications immediately, and express clear disapproval of impulsive spending.",
+    cold_numbers:
+      "The user explicitly chose HARD NUMBERS & MATH — lead with crisp financial logic, work-hour cost, opportunity cost, and compounding math rather than lecturing.",
+    gentle_pause:
+      "The user explicitly chose CALM PERSPECTIVE — stay warm, empathetic, and zero-guilt while guiding them toward a calm pause before spending.",
+  };
+
+  const rebuttalMap: Record<FirewallRebuttalStyle, string> = {
+    challenge_excuses:
+      "Rebuttal strategy: Firmly dismantle every excuse or discount-sale rationalization the user brings up without letting them off the hook.",
+    show_math:
+      "Rebuttal strategy: Counter every excuse by anchoring back to concrete rupees, work hours, and how many days it delays their savings goal.",
+    calm_questions:
+      "Rebuttal strategy: Gently counter with a sharp reflective question (e.g., whether they'd still buy it at full price 48 hours from now) that lets them talk themselves out of it.",
+  };
+
+  const parts: string[] = [];
+  if (discussionStyle && discussionMap[discussionStyle]) {
+    parts.push(discussionMap[discussionStyle]);
+  }
+  if (rebuttalStyle && rebuttalMap[rebuttalStyle]) {
+    parts.push(rebuttalMap[rebuttalStyle]);
+  }
+  return parts.join(" ");
+}

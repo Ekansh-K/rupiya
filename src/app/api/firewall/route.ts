@@ -15,12 +15,22 @@ import {
   calcWorkHours,
   FIREWALL_PERSONAS,
   formatINR,
+  getRebuttalPromptDirective,
   lumpSumToSipValue,
+  resolveFirewallPersonaFromPreferences,
 } from "@/lib/finance";
 import {
+  guardApiRequest,
+  MAX_AUDIO_UPLOAD_BYTES,
+  safeErrorResponse,
+  validateAudioUpload,
+} from "@/lib/security";
+import {
   SUPPORTED_LANGUAGES,
+  type FirewallDiscussionStyle,
   type FirewallEvaluation,
   type FirewallPersonaId,
+  type FirewallRebuttalStyle,
   type IndianLanguageCode,
   type SarvamProductTag,
   type UserFinancialProfile,
@@ -48,7 +58,35 @@ function normalizeLanguage(value: unknown): IndianLanguageCode {
   return "hi-IN";
 }
 
-function normalizePersona(value: unknown): FirewallPersonaId {
+function normalizeDiscussionStyle(
+  value: unknown
+): FirewallDiscussionStyle | undefined {
+  if (
+    value === "firm_disapproval" ||
+    value === "cold_numbers" ||
+    value === "gentle_pause"
+  ) {
+    return value;
+  }
+  return undefined;
+}
+
+function normalizeRebuttalStyle(
+  value: unknown
+): FirewallRebuttalStyle | undefined {
+  if (
+    value === "challenge_excuses" ||
+    value === "show_math" ||
+    value === "calm_questions"
+  ) {
+    return value;
+  }
+  return undefined;
+}
+
+function normalizeOptionalPersona(
+  value: unknown
+): FirewallPersonaId | undefined {
   if (
     value === "indian_papa" ||
     value === "ruthless_ca" ||
@@ -56,7 +94,20 @@ function normalizePersona(value: unknown): FirewallPersonaId {
   ) {
     return value;
   }
-  return "indian_papa";
+  return undefined;
+}
+
+function normalizePersona(
+  value: unknown,
+  profile?: UserFinancialProfile
+): FirewallPersonaId {
+  const explicit = normalizeOptionalPersona(value);
+  if (explicit) return explicit;
+  if (profile?.preferredPersona) return profile.preferredPersona;
+  return resolveFirewallPersonaFromPreferences(
+    profile?.discussionStyle,
+    profile?.rebuttalStyle
+  );
 }
 
 function safeNumber(value: unknown, fallback: number): number {
@@ -95,6 +146,9 @@ function parseProfile(input: unknown): UserFinancialProfile {
   }
 
   if (!obj) return { ...DEFAULT_PROFILE };
+  const discussionStyle = normalizeDiscussionStyle(obj.discussionStyle);
+  const rebuttalStyle = normalizeRebuttalStyle(obj.rebuttalStyle);
+  const preferredPersona = normalizeOptionalPersona(obj.preferredPersona);
   return {
     monthlyIncomeInr: Math.max(
       10000,
@@ -116,6 +170,9 @@ function parseProfile(input: unknown): UserFinancialProfile {
       obj.savingsGoalCurrentInr,
       DEFAULT_PROFILE.savingsGoalCurrentInr
     ),
+    discussionStyle,
+    rebuttalStyle,
+    preferredPersona,
   };
 }
 
@@ -187,6 +244,12 @@ function fallbackPriceFromText(text: string): number {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = guardApiRequest(request, {
+    bucket: "firewall",
+    maxBodyBytes: MAX_AUDIO_UPLOAD_BYTES + 64 * 1024,
+  });
+  if (guard.response) return guard.response;
+
   try {
     const contentTypeHeader = request.headers.get("content-type") || "";
     let audioFile: File | null = null;
@@ -203,15 +266,22 @@ export async function POST(request: NextRequest) {
       const formData = await request.formData();
       const audioEntry = formData.get("audio");
       if (audioEntry instanceof File && audioEntry.size > 0) {
+        const audioErr = validateAudioUpload(audioEntry);
+        if (audioErr) {
+          return NextResponse.json(
+            { error: audioErr },
+            { status: 400, headers: guard.headers }
+          );
+        }
         audioFile = audioEntry;
       }
-      queryText = safeString(formData.get("queryText"));
-      persona = normalizePersona(formData.get("persona"));
-      language = normalizeLanguage(formData.get("language"));
+      queryText = safeString(formData.get("queryText")).slice(0, 800);
       profile = parseProfile(formData.get("profile"));
+      persona = normalizePersona(formData.get("persona"), profile);
+      language = normalizeLanguage(formData.get("language"));
       monthlyLeaksInr = safeNumber(formData.get("monthlyLeaksInr"), 0);
       history = parseHistory(formData.get("history"));
-      clientItemName = safeString(formData.get("itemName"));
+      clientItemName = safeString(formData.get("itemName")).slice(0, 120);
       clientEstimatedPriceInr = Math.round(
         safeNumber(formData.get("estimatedPriceInr"), 0)
       );
@@ -222,16 +292,16 @@ export async function POST(request: NextRequest) {
       } catch {
         return NextResponse.json(
           { error: "Invalid JSON request body." },
-          { status: 400 }
+          { status: 400, headers: guard.headers }
         );
       }
-      queryText = safeString(body.queryText);
-      persona = normalizePersona(body.persona);
-      language = normalizeLanguage(body.language);
+      queryText = safeString(body.queryText).slice(0, 800);
       profile = parseProfile(body.profile);
+      persona = normalizePersona(body.persona, profile);
+      language = normalizeLanguage(body.language);
       monthlyLeaksInr = safeNumber(body.monthlyLeaksInr, 0);
       history = parseHistory(body.history);
-      clientItemName = safeString(body.itemName);
+      clientItemName = safeString(body.itemName).slice(0, 120);
       clientEstimatedPriceInr = Math.round(
         safeNumber(body.estimatedPriceInr, 0)
       );
@@ -391,10 +461,18 @@ export async function POST(request: NextRequest) {
     );
     const tenYearSipValueInr = lumpSumToSipValue(estimatedPriceInr);
 
-    // Step 3: Persona response in user's chosen language (supports multi-turn debate)
+    // Step 3: Persona response in user's chosen language (supports multi-turn debate + setup rebuttal preferences)
+    const rebuttalDirective = getRebuttalPromptDirective(
+      profile.discussionStyle,
+      profile.rebuttalStyle
+    );
+    const preferenceGuidance = rebuttalDirective
+      ? `\nUser coaching preference: ${rebuttalDirective}`
+      : "";
+
     const personaSystemContent = isMultiTurn
       ? `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall, in an ongoing multi-turn debate with the user about buying ${itemName} (~${formatINR(estimatedPriceInr)}).
-Persona style: ${personaConfig.toneHint}
+Persona style: ${personaConfig.toneHint}${preferenceGuidance}
 Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
 Format rules:
 - Directly answer the user's latest comeback/excuse in character without repeating your earlier speech verbatim.
@@ -403,7 +481,7 @@ Format rules:
 - Align clearly with the updated firewall verdict: "${verdict}" (regret ${Math.round(regretProbability * 100)}%, FOMO ${Math.round(fomoProbability * 100)}%, category ${spendCat.choice}, existing leaks ${formatINR(monthlyLeaksInr)}/month).
 - Output plain spoken prose ONLY: NO bullet points, NO markdown, NO emojis, NO quotation marks wrapping the reply.`
       : `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall.
-Persona style: ${personaConfig.toneHint}
+Persona style: ${personaConfig.toneHint}${preferenceGuidance}
 Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
 Format rules:
 - Strictly 2 to 3 punchy spoken sentences.
@@ -524,10 +602,13 @@ Existing monthly leaks: ${formatINR(monthlyLeaksInr)}/month.`,
       createdAt: new Date().toISOString(),
     };
 
-    return NextResponse.json(evaluation);
+    return NextResponse.json(evaluation, { headers: guard.headers });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to evaluate Impulse Firewall query.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeErrorResponse(
+      "firewall",
+      err,
+      "Failed to evaluate Impulse Firewall query. Please try again.",
+      guard.headers
+    );
   }
 }

@@ -8,6 +8,7 @@ import {
   type PrismAnswer,
 } from "@/lib/sarvam";
 import { calcWorkHours } from "@/lib/finance";
+import { guardApiRequest, safeErrorResponse } from "@/lib/security";
 import {
   SUPPORTED_LANGUAGES,
   type ActivityTransaction,
@@ -366,6 +367,12 @@ Rules:
 - Never confuse a 4-6 digit OTP code with amountInr.`;
 
 export async function GET(request: NextRequest) {
+  const guard = guardApiRequest(request, {
+    bucket: "sms_poll",
+    allowExternalWebhook: true,
+  });
+  if (guard.response) return guard.response;
+
   const sinceParam = request.nextUrl.searchParams.get("since")?.trim();
   const allEvents = getSmsBuffer();
 
@@ -375,20 +382,21 @@ export async function GET(request: NextRequest) {
       const newer = allEvents.filter(
         (event) => Date.parse(event.receivedAt) > sinceMs
       );
-      return NextResponse.json(
-        { events: newer },
-        { headers: { "Cache-Control": "no-store" } }
-      );
+      return NextResponse.json({ events: newer }, { headers: guard.headers });
     }
   }
 
-  return NextResponse.json(
-    { events: allEvents },
-    { headers: { "Cache-Control": "no-store" } }
-  );
+  return NextResponse.json({ events: allEvents }, { headers: guard.headers });
 }
 
 export async function POST(request: NextRequest) {
+  const guard = guardApiRequest(request, {
+    bucket: "sms_ingest",
+    maxBodyBytes: 16 * 1024,
+    allowExternalWebhook: true,
+  });
+  if (guard.response) return guard.response;
+
   try {
     let body: Record<string, unknown>;
     try {
@@ -396,7 +404,7 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON request body." },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
@@ -690,10 +698,13 @@ export async function POST(request: NextRequest) {
 
     pushSmsEvent(event);
 
-    return NextResponse.json({ event });
+    return NextResponse.json({ event }, { headers: guard.headers });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to ingest SMS event.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeErrorResponse(
+      "ingest-sms",
+      err,
+      "Failed to ingest SMS event. Please try again.",
+      guard.headers
+    );
   }
 }

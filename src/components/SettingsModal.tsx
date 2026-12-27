@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Check,
   Palette,
+  RotateCcw,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -22,10 +24,20 @@ import {
   type PaletteOption,
   type RupiyaPaletteId,
 } from "@/components/ThemeToggle";
+import {
+  DISCUSSION_STYLE_OPTIONS,
+  FIREWALL_PERSONAS,
+  getPersonaConfig,
+  REBUTTAL_STYLE_OPTIONS,
+  resolveFirewallPersonaFromPreferences,
+} from "@/lib/finance";
 import { useChupkeSe } from "@/lib/store";
 import { LiftText } from "@/components/LiftText";
 import {
   SUPPORTED_LANGUAGES,
+  type FirewallDiscussionStyle,
+  type FirewallPersonaId,
+  type FirewallRebuttalStyle,
   type IndianLanguageCode,
 } from "@/types/chupkese";
 
@@ -217,8 +229,11 @@ const SCHEME_OPTIONS: readonly {
 ];
 
 export function SettingsModal({ open, onClose }: SettingsModalProps) {
+  const router = useRouter();
   const reduceMotion = useReducedMotion();
-  const { language, setLanguage, profile, updateProfile } = useChupkeSe();
+  const { language, setLanguage, profile, updateProfile, reopenOnboarding } =
+    useChupkeSe();
+  const [showVoiceOverride, setShowVoiceOverride] = useState(false);
 
   const [section, setSection] = useState<SettingsSectionId>("appearance");
   const [scheme, setScheme] = useState<ColorSchemeMode>("light");
@@ -281,6 +296,49 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
 
   const activePalette =
     PALETTE_OPTIONS.find((item) => item.id === paletteId) ?? PALETTE_OPTIONS[0];
+
+  const currentDiscussionStyle: FirewallDiscussionStyle =
+    profile.discussionStyle ?? "firm_disapproval";
+  const currentRebuttalStyle: FirewallRebuttalStyle =
+    profile.rebuttalStyle ?? "challenge_excuses";
+  const autoPersona = resolveFirewallPersonaFromPreferences(
+    currentDiscussionStyle,
+    currentRebuttalStyle
+  );
+  const effectivePersona: FirewallPersonaId =
+    profile.preferredPersona ?? autoPersona;
+  const activePersonaConfig = getPersonaConfig(effectivePersona);
+
+  const handleDiscussionChange = (nextStyle: FirewallDiscussionStyle) => {
+    const matched = resolveFirewallPersonaFromPreferences(
+      nextStyle,
+      currentRebuttalStyle
+    );
+    updateProfile({
+      discussionStyle: nextStyle,
+      preferredPersona: matched,
+      personaManuallyOverridden: false,
+    });
+  };
+
+  const handleRebuttalChange = (nextRebuttal: FirewallRebuttalStyle) => {
+    updateProfile({
+      rebuttalStyle: nextRebuttal,
+    });
+  };
+
+  const handleManualPersonaSelect = (nextPersona: FirewallPersonaId) => {
+    updateProfile({
+      preferredPersona: nextPersona,
+      personaManuallyOverridden: nextPersona !== autoPersona,
+    });
+  };
+
+  const handleReopenSetup = () => {
+    reopenOnboarding();
+    onClose();
+    router.push("/");
+  };
 
   const handleSaveBaseline = (event: React.FormEvent) => {
     event.preventDefault();
@@ -694,6 +752,150 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                         )}
                       </div>
                     </form>
+
+                    {/* Firewall Conversation & Rebuttal Preferences */}
+                    <section className="space-y-4 pt-5 border-t border-[var(--border-hairline)]">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h4 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+                            Firewall conversation &amp; rebuttal style
+                          </h4>
+                          <p className="mt-0.5 text-[12.5px] text-[var(--ink-muted)]">
+                            Your preferences auto-assign your Firewall voice and
+                            shape how Rupiya pushes back.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleReopenSetup}
+                          className="h-8 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] hover:border-[var(--border-strong)] text-[12px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.85} />
+                          <span>Re-run setup</span>
+                        </button>
+                      </div>
+
+                      <div className="space-y-2">
+                        <span className="block text-[12px] font-medium text-[var(--ink-secondary)]">
+                          What actually stops you from an impulse buy?
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          {DISCUSSION_STYLE_OPTIONS.map((option) => {
+                            const active = currentDiscussionStyle === option.id;
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => handleDiscussionChange(option.id)}
+                                className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                                  active
+                                    ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                                    : "bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                                }`}
+                              >
+                                <div className="text-[12.5px] font-semibold">
+                                  {option.label}
+                                </div>
+                                <div
+                                  className={`mt-0.5 text-[11px] leading-snug ${
+                                    active
+                                      ? "text-[var(--btn-primary-ink)]/80"
+                                      : "text-[var(--ink-muted)]"
+                                  }`}
+                                >
+                                  {option.shortLabel}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <span className="block text-[12px] font-medium text-[var(--ink-secondary)]">
+                          How should Rupiya rebut excuses?
+                        </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          {REBUTTAL_STYLE_OPTIONS.map((option) => {
+                            const active = currentRebuttalStyle === option.id;
+                            return (
+                              <button
+                                key={option.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => handleRebuttalChange(option.id)}
+                                className={`rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                                  active
+                                    ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                                    : "bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
+                                }`}
+                              >
+                                <div className="text-[12.5px] font-semibold">
+                                  {option.label}
+                                </div>
+                                <div
+                                  className={`mt-0.5 text-[11px] leading-snug ${
+                                    active
+                                      ? "text-[var(--btn-primary-ink)]/80"
+                                      : "text-[var(--ink-muted)]"
+                                  }`}
+                                >
+                                  {option.shortLabel}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] px-3.5 py-2.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-[12.5px] text-[var(--ink-secondary)]">
+                            {profile.personaManuallyOverridden
+                              ? "Custom voice:"
+                              : "Auto-assigned voice:"}{" "}
+                            <span className="font-semibold text-[var(--ink-primary)]">
+                              {activePersonaConfig.name}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShowVoiceOverride((prev) => !prev)
+                            }
+                            className="text-[11.5px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
+                          >
+                            {showVoiceOverride ? "Hide" : "Override voice"}
+                          </button>
+                        </div>
+
+                        {showVoiceOverride && (
+                          <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap gap-1.5">
+                            {FIREWALL_PERSONAS.map((persona) => {
+                              const selected = effectivePersona === persona.id;
+                              return (
+                                <button
+                                  key={persona.id}
+                                  type="button"
+                                  onClick={() =>
+                                    handleManualPersonaSelect(persona.id)
+                                  }
+                                  className={`h-8 px-3 rounded-full border text-[12px] font-medium transition-colors cursor-pointer ${
+                                    selected
+                                      ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                                      : "bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:text-[var(--ink-primary)]"
+                                  }`}
+                                >
+                                  {persona.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </section>
                   </div>
                 )}
               </div>

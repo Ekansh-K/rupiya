@@ -20,6 +20,7 @@ import {
   Play,
   SendHorizontal,
   ShieldAlert,
+  SlidersHorizontal,
   Square,
   X,
 } from "lucide-react";
@@ -27,9 +28,13 @@ import { AppShell } from "@/components/AppShell";
 import { LiftText } from "@/components/LiftText";
 import { useChupkeSe } from "@/lib/store";
 import {
+  DISCUSSION_STYLE_OPTIONS,
   FIREWALL_PERSONAS,
   formatINR,
   formatINRCompact,
+  getPersonaConfig,
+  REBUTTAL_STYLE_OPTIONS,
+  resolveFirewallPersonaFromPreferences,
 } from "@/lib/finance";
 import { DEMO_FIREWALL_PRESETS } from "@/lib/demo-packs";
 import {
@@ -204,8 +209,29 @@ export default function FirewallPage() {
     addFirewallEvaluation,
   } = useChupkeSe();
 
-  const [selectedPersona, setSelectedPersona] =
-    useState<FirewallPersonaId>("indian_papa");
+  const autoAssignedPersona = useMemo<FirewallPersonaId>(
+    () =>
+      profile.preferredPersona ??
+      resolveFirewallPersonaFromPreferences(
+        profile.discussionStyle,
+        profile.rebuttalStyle
+      ),
+    [profile.preferredPersona, profile.discussionStyle, profile.rebuttalStyle]
+  );
+
+  const [sessionPersonaOverride, setSessionPersonaOverride] =
+    useState<FirewallPersonaId | null>(null);
+  const [showPersonaSwitcher, setShowPersonaSwitcher] = useState(false);
+  const selectedPersona = sessionPersonaOverride ?? autoAssignedPersona;
+  const activePersonaConfig = getPersonaConfig(selectedPersona);
+  const activeDiscussionMeta =
+    DISCUSSION_STYLE_OPTIONS.find(
+      (opt) => opt.id === (profile.discussionStyle ?? "firm_disapproval")
+    ) ?? DISCUSSION_STYLE_OPTIONS[0];
+  const activeRebuttalMeta =
+    REBUTTAL_STYLE_OPTIONS.find(
+      (opt) => opt.id === (profile.rebuttalStyle ?? "challenge_excuses")
+    ) ?? REBUTTAL_STYLE_OPTIONS[0];
   const [langOverride, setLangOverride] =
     useState<IndianLanguageCode | null>(null);
   const selectedLang = langOverride ?? language;
@@ -720,10 +746,9 @@ export default function FirewallPage() {
   const handleSampleClick = (sample: QuickFirewallSample) => {
     stopAllAudio();
     abortInFlightFollowUp();
-    setSelectedPersona(sample.persona);
     setLangOverride(sample.language);
     setQueryText(sample.text);
-    void evaluateText(sample.text, sample.persona, sample.language);
+    void evaluateText(sample.text, selectedPersona, sample.language);
   };
 
   const handleToggleEditReality = () => {
@@ -795,39 +820,90 @@ export default function FirewallPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Column: Persona Switcher + Dark Voice & Text Input Hero */}
         <div className="lg:col-span-5 space-y-4">
-          {/* 1. Persona Switcher — 3 Crisp Horizontal Tabs with Gliding Pill */}
-          <section aria-label="Persona">
-            <div
-              role="tablist"
-              aria-label="Firewall persona"
-              className="grid grid-cols-3 items-center gap-1 p-1 rounded-full bg-[var(--bg-well)] border border-[var(--border-hairline)]"
-            >
-              {FIREWALL_PERSONAS.map((persona) => {
-                const active = selectedPersona === persona.id;
-                return (
-                  <button
-                    key={persona.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSelectedPersona(persona.id)}
-                    className={`relative min-h-[36px] px-2.5 rounded-full text-[12.5px] font-medium transition-colors cursor-pointer truncate ${
-                      active
-                        ? "text-[var(--btn-primary-ink)] font-semibold"
-                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                    }`}
+          {/* 1. Auto-Assigned Voice Profile + Subtle Side Switch Option */}
+          <section aria-label="Firewall voice">
+            <div className="rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-3.5 py-2.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                      {activePersonaConfig.name}
+                    </span>
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-well)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] shrink-0">
+                      {sessionPersonaOverride || profile.personaManuallyOverridden
+                        ? "Custom voice"
+                        : "Auto-matched"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11.5px] text-[var(--ink-muted)] truncate">
+                    {activeDiscussionMeta.shortLabel} ·{" "}
+                    {activeRebuttalMeta.shortLabel}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPersonaSwitcher((prev) => !prev)}
+                  aria-expanded={showPersonaSwitcher}
+                  className="h-8 px-2.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-well)] hover:border-[var(--border-strong)] text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                >
+                  <SlidersHorizontal className="h-3 w-3" strokeWidth={1.9} />
+                  <span>{showPersonaSwitcher ? "Done" : "Switch"}</span>
+                </button>
+              </div>
+
+              <AnimatePresence initial={false}>
+                {showPersonaSwitcher && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.18 }}
+                    className="overflow-hidden"
                   >
-                    {active && (
-                      <motion.span
-                        layoutId="firewall-persona-pill"
-                        transition={SPRING_PILL}
-                        className="absolute inset-0 rounded-full bg-[var(--btn-primary-bg)]"
-                      />
-                    )}
-                    <span className="relative z-10">{persona.name}</span>
-                  </button>
-                );
-              })}
+                    <div
+                      role="tablist"
+                      aria-label="Override firewall voice"
+                      className="pt-2 border-t border-[var(--border-hairline)] grid grid-cols-3 items-center gap-1"
+                    >
+                      {FIREWALL_PERSONAS.map((persona) => {
+                        const active = selectedPersona === persona.id;
+                        return (
+                          <button
+                            key={persona.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => {
+                              setSessionPersonaOverride(
+                                persona.id === autoAssignedPersona
+                                  ? null
+                                  : persona.id
+                              );
+                            }}
+                            className={`relative min-h-[34px] px-2 rounded-full text-[12px] font-medium transition-colors cursor-pointer truncate ${
+                              active
+                                ? "text-[var(--btn-primary-ink)] font-semibold"
+                                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-[var(--bg-well)]"
+                            }`}
+                          >
+                            {active && (
+                              <motion.span
+                                layoutId="firewall-persona-pill"
+                                transition={SPRING_PILL}
+                                className="absolute inset-0 rounded-full bg-[var(--btn-primary-bg)]"
+                              />
+                            )}
+                            <span className="relative z-10">
+                              {persona.name}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </section>
 

@@ -8,18 +8,33 @@ import {
   Check,
   Clock,
   LayoutGrid,
+  MessageSquareText,
   ScanLine,
   ShieldAlert,
+  SlidersHorizontal,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RupiyaLogo } from "@/components/RupiyaLogo";
 import { LiftText } from "@/components/LiftText";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { calcWorkHours, formatINR } from "@/lib/finance";
+import {
+  calcWorkHours,
+  DISCUSSION_STYLE_OPTIONS,
+  FIREWALL_PERSONAS,
+  formatINR,
+  getPersonaConfig,
+  REBUTTAL_STYLE_OPTIONS,
+  resolveFirewallPersonaFromPreferences,
+} from "@/lib/finance";
 import { useChupkeSe } from "@/lib/store";
-import { SUPPORTED_LANGUAGES } from "@/types/chupkese";
+import {
+  SUPPORTED_LANGUAGES,
+  type FirewallDiscussionStyle,
+  type FirewallPersonaId,
+  type FirewallRebuttalStyle,
+} from "@/types/chupkese";
 
-type OnboardingStep = 1 | 2 | 3;
+type OnboardingStep = 1 | 2 | 3 | 4;
 
 const INCOME_PRESETS = [
   { label: "₹40,000", value: 40000 },
@@ -88,7 +103,9 @@ export function OnboardingFlow() {
 
   const [step, setStep] = useState<OnboardingStep>(1);
   const [direction, setDirection] = useState<1 | -1>(1);
-  const [selectedIncome, setSelectedIncome] = useState<number>(75000);
+  const [selectedIncome, setSelectedIncome] = useState<number>(
+    profile.monthlyIncomeInr || 75000
+  );
   const [customIncomeInput, setCustomIncomeInput] = useState<string>("");
   const [selectedGoal, setSelectedGoal] = useState<string>(
     GOAL_PRESETS.includes(
@@ -97,6 +114,33 @@ export function OnboardingFlow() {
       ? profile.savingsGoalName
       : "Emergency Fund"
   );
+  const [discussionStyle, setDiscussionStyle] =
+    useState<FirewallDiscussionStyle>(
+      profile.discussionStyle ?? "firm_disapproval"
+    );
+  const [rebuttalStyle, setRebuttalStyle] = useState<FirewallRebuttalStyle>(
+    profile.rebuttalStyle ?? "challenge_excuses"
+  );
+  const [manualPersonaOverride, setManualPersonaOverride] =
+    useState<FirewallPersonaId | null>(
+      profile.personaManuallyOverridden && profile.preferredPersona
+        ? profile.preferredPersona
+        : null
+    );
+  const [showVoiceOverride, setShowVoiceOverride] = useState(false);
+
+  const autoMatchedPersona = resolveFirewallPersonaFromPreferences(
+    discussionStyle,
+    rebuttalStyle
+  );
+  const effectivePersona = manualPersonaOverride ?? autoMatchedPersona;
+  const matchedPersonaConfig = getPersonaConfig(effectivePersona);
+  const activeDiscussionOption =
+    DISCUSSION_STYLE_OPTIONS.find((opt) => opt.id === discussionStyle) ??
+    DISCUSSION_STYLE_OPTIONS[0];
+  const activeRebuttalOption =
+    REBUTTAL_STYLE_OPTIONS.find((opt) => opt.id === rebuttalStyle) ??
+    REBUTTAL_STYLE_OPTIONS[0];
 
   const parsedCustomIncome = customIncomeInput.trim()
     ? Number(customIncomeInput.replace(/[^\d]/g, ""))
@@ -134,10 +178,19 @@ export function OnboardingFlow() {
     setCustomIncomeInput("");
   };
 
+  const handleSelectDiscussionStyle = (nextStyle: FirewallDiscussionStyle) => {
+    setDiscussionStyle(nextStyle);
+    setManualPersonaOverride(null);
+  };
+
   const handleFinishAction = (href: string | null) => {
     completeOnboarding({
       monthlyIncomeInr: effectiveIncome,
       savingsGoalName: selectedGoal,
+      discussionStyle,
+      rebuttalStyle,
+      preferredPersona: effectivePersona,
+      personaManuallyOverridden: Boolean(manualPersonaOverride),
     });
     if (href) {
       router.push(href);
@@ -185,16 +238,18 @@ export function OnboardingFlow() {
 
       {/* Center Stage */}
       <main className="max-w-lg w-full mx-auto my-auto py-6">
-        {/* Minimal 3-Segment Progress Indicator */}
+        {/* Minimal 4-Segment Progress Indicator */}
         <div className="mb-7 space-y-2.5">
           <div className="flex items-center justify-between text-[12px] font-medium text-[var(--ink-muted)] tabular-nums">
-            <span>Step {step} of 3</span>
+            <span>Step {step} of 4</span>
             <span>
               {step === 1
                 ? "Language"
                 : step === 2
                   ? "Baseline"
-                  : "Ready"}
+                  : step === 3
+                    ? "Voice style"
+                    : "Ready"}
             </span>
           </div>
 
@@ -202,11 +257,11 @@ export function OnboardingFlow() {
             role="progressbar"
             aria-label="Setup progress"
             aria-valuemin={1}
-            aria-valuemax={3}
+            aria-valuemax={4}
             aria-valuenow={step}
-            className="grid grid-cols-3 gap-2"
+            className="grid grid-cols-4 gap-2"
           >
-            {([1, 2, 3] as const).map((segment) => {
+            {([1, 2, 3, 4] as const).map((segment) => {
               const filled = segment <= step;
               return (
                 <div
@@ -426,6 +481,202 @@ export function OnboardingFlow() {
               initial="enter"
               animate="center"
               exit="exit"
+              aria-label="Choose Firewall conversation style"
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { duration: 0.24, ease: STEP_EASE }
+              }
+            >
+              <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)] leading-[1.15]">
+                How should Rupiya push back?
+              </h1>
+              <p className="mt-2.5 text-[14.5px] sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">
+                Tell us how you like to debate impulse buys. We&apos;ll
+                auto-assign the right Firewall voice and rebuttal style.
+              </p>
+
+              <div className="mt-5 space-y-5">
+                {/* Q1: Discussion Style */}
+                <div className="space-y-2">
+                  <div className="text-[12.5px] font-semibold text-[var(--ink-secondary)]">
+                    When you&apos;re tempted to spend, what actually stops you?
+                  </div>
+                  <div
+                    role="radiogroup"
+                    aria-label="Impulse discussion style"
+                    className="space-y-2"
+                  >
+                    {DISCUSSION_STYLE_OPTIONS.map((option) => {
+                      const active = discussionStyle === option.id;
+                      return (
+                        <motion.button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+                          onClick={() => handleSelectDiscussionStyle(option.id)}
+                          className={`w-full rounded-[14px] border px-3.5 py-3 text-left transition-colors cursor-pointer ${
+                            active
+                              ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)] shadow-xs"
+                              : "btn-lift btn-lift-surface bg-[var(--bg-surface)] text-[var(--ink-primary)] border-[var(--border-hairline)]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[14px] font-semibold leading-snug">
+                              {option.label}
+                            </span>
+                            {active && (
+                              <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-current/15 shrink-0">
+                                <Check className="h-3 w-3" strokeWidth={2.4} />
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`mt-0.5 text-[12px] leading-snug ${
+                              active
+                                ? "text-[var(--btn-primary-ink)]/80"
+                                : "btn-lift-sub text-[var(--ink-muted)]"
+                            }`}
+                          >
+                            {option.description}
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Q2: Rebuttal Style */}
+                <div className="space-y-2">
+                  <div className="text-[12.5px] font-semibold text-[var(--ink-secondary)]">
+                    If you make excuses in a debate, how should it reply?
+                  </div>
+                  <div
+                    role="radiogroup"
+                    aria-label="Firewall rebuttal style"
+                    className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+                  >
+                    {REBUTTAL_STYLE_OPTIONS.map((option) => {
+                      const active = rebuttalStyle === option.id;
+                      return (
+                        <motion.button
+                          key={option.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+                          onClick={() => setRebuttalStyle(option.id)}
+                          className={`rounded-[12px] border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                            active
+                              ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                              : "btn-lift btn-lift-surface bg-[var(--bg-surface)] text-[var(--ink-primary)] border-[var(--border-hairline)]"
+                          }`}
+                        >
+                          <div className="text-[13px] font-semibold leading-snug">
+                            {option.label}
+                          </div>
+                          <div
+                            className={`mt-0.5 text-[11px] leading-snug ${
+                              active
+                                ? "text-[var(--btn-primary-ink)]/75"
+                                : "btn-lift-sub text-[var(--ink-muted)]"
+                            }`}
+                          >
+                            {option.shortLabel}
+                          </div>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Auto-Assigned Voice Match Card with Subtle Side Override */}
+                <div className="rounded-[14px] bg-[var(--safe-bg)] border border-[var(--safe-border)] p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span className="mt-0.5 inline-flex h-7 w-7 rounded-full bg-[var(--safe)]/12 text-[var(--safe)] items-center justify-center shrink-0">
+                        <MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.9} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-primary)]">
+                          <span>
+                            {manualPersonaOverride
+                              ? "Selected voice:"
+                              : "Auto-assigned voice:"}{" "}
+                            {matchedPersonaConfig.name}
+                          </span>
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-surface)]/80 border border-[var(--safe-border)] text-[var(--safe)]">
+                            {activeRebuttalOption.shortLabel}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-[var(--ink-secondary)]">
+                          &ldquo;{matchedPersonaConfig.sampleQuote}&rdquo;
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowVoiceOverride((prev) => !prev)}
+                      className="h-7 px-2.5 rounded-full border border-[var(--safe-border)] bg-[var(--bg-surface)]/75 hover:bg-[var(--bg-surface)] text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                    >
+                      <SlidersHorizontal className="h-3 w-3" strokeWidth={1.9} />
+                      <span>{showVoiceOverride ? "Done" : "Change"}</span>
+                    </button>
+                  </div>
+
+                  <AnimatePresence initial={false}>
+                    {showVoiceOverride && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="pt-2 border-t border-[var(--safe-border)]/70 flex flex-wrap items-center gap-1.5">
+                          {FIREWALL_PERSONAS.map((persona) => {
+                            const selected = effectivePersona === persona.id;
+                            return (
+                              <button
+                                key={persona.id}
+                                type="button"
+                                onClick={() =>
+                                  setManualPersonaOverride(
+                                    persona.id === autoMatchedPersona
+                                      ? null
+                                      : persona.id
+                                  )
+                                }
+                                className={`h-8 px-3 rounded-full border text-[12px] font-medium transition-colors cursor-pointer ${
+                                  selected
+                                    ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                                    : "bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:text-[var(--ink-primary)]"
+                                }`}
+                              >
+                                {persona.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+            </motion.section>
+          )}
+
+          {step === 4 && (
+            <motion.section
+              key="step-4"
+              custom={direction}
+              variants={stepVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
               aria-label="Ready to start"
               transition={
                 reduceMotion
@@ -446,6 +697,10 @@ export function OnboardingFlow() {
                   <span>{formatINR(effectiveIncome)}/mo</span>
                   <span aria-hidden="true">·</span>
                   <span>{selectedGoal}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {matchedPersonaConfig.name} ({activeDiscussionOption.shortLabel})
+                  </span>
                 </div>
               </div>
 
@@ -494,13 +749,13 @@ export function OnboardingFlow() {
 
       {/* Bottom Navigation Bar */}
       <footer className="max-w-lg w-full mx-auto pt-4">
-        {step < 3 ? (
+        {step < 4 ? (
           <div className="flex items-center justify-between gap-3">
-            {step === 2 ? (
+            {step > 1 ? (
               <motion.button
                 type="button"
                 whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-                onClick={() => goToStep(1)}
+                onClick={() => goToStep((step - 1) as OnboardingStep)}
                 className="btn-lift btn-lift-surface min-h-[48px] px-4 rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] text-[14px] font-semibold inline-flex items-center justify-center cursor-pointer shrink-0"
               >
                 <LiftText>
@@ -515,7 +770,7 @@ export function OnboardingFlow() {
             <motion.button
               type="button"
               whileTap={reduceMotion ? undefined : { scale: 0.985 }}
-              onClick={() => goToStep(step === 1 ? 2 : 3)}
+              onClick={() => goToStep((step + 1) as OnboardingStep)}
               className={`btn-lift btn-lift-primary min-h-[48px] px-6 rounded-[12px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[14.5px] font-semibold inline-flex items-center justify-center cursor-pointer ${
                 step === 1
                   ? "w-full sm:w-auto sm:min-w-[172px]"
@@ -532,11 +787,11 @@ export function OnboardingFlow() {
           <div className="flex items-center justify-start">
             <button
               type="button"
-              onClick={() => goToStep(2)}
+              onClick={() => goToStep(3)}
               className="h-10 px-2 rounded-lg text-[13px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.85} />
-              <span>Adjust baseline</span>
+              <span>Adjust voice style</span>
             </button>
           </div>
         )}

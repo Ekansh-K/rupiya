@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { chatComplete, extractJsonFromText, translateMayura } from "@/lib/sarvam";
+import { guardApiRequest, safeErrorResponse } from "@/lib/security";
 import {
   SUPPORTED_LANGUAGES,
   type IndianLanguageCode,
@@ -79,6 +80,12 @@ Return strictly this JSON schema:
 }`;
 
 export async function POST(request: NextRequest) {
+  const guard = guardApiRequest(request, {
+    bucket: "recover",
+    maxBodyBytes: 32 * 1024,
+  });
+  if (guard.response) return guard.response;
+
   try {
     let body: { leak?: MoneyLeak; language?: IndianLanguageCode };
     try {
@@ -89,7 +96,7 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON request body." },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
@@ -102,7 +109,7 @@ export async function POST(request: NextRequest) {
     ) {
       return NextResponse.json(
         { error: "A valid MoneyLeak object (with id and merchant) is required." },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
@@ -242,10 +249,13 @@ export async function POST(request: NextRequest) {
       productsUsed,
     };
 
-    return NextResponse.json(kit);
+    return NextResponse.json(kit, { headers: guard.headers });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to generate Recovery Kit.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeErrorResponse(
+      "recover",
+      err,
+      "Failed to generate Recovery Kit. Please try again.",
+      guard.headers
+    );
   }
 }

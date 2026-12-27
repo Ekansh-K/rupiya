@@ -177,6 +177,16 @@ export interface RecoveryKit {
 
 export type FirewallPersonaId = "indian_papa" | "ruthless_ca" | "elder_sister";
 
+export type FirewallDiscussionStyle =
+  | "firm_disapproval"
+  | "cold_numbers"
+  | "gentle_pause";
+
+export type FirewallRebuttalStyle =
+  | "challenge_excuses"
+  | "show_math"
+  | "calm_questions";
+
 export interface FirewallEvaluation {
   id: string;
   queryText: string;
@@ -236,4 +246,8 @@ export interface UserFinancialProfile {
   savingsGoalName: string;
   savingsGoalTargetInr: number;
   savingsGoalCurrentInr: number;
+  discussionStyle?: FirewallDiscussionStyle;
+  rebuttalStyle?: FirewallRebuttalStyle;
+  preferredPersona?: FirewallPersonaId;
+  personaManuallyOverridden?: boolean;
 }

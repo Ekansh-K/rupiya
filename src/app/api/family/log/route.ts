@@ -9,6 +9,12 @@ import {
   type PrismAnswer,
 } from "@/lib/sarvam";
 import {
+  guardApiRequest,
+  MAX_AUDIO_UPLOAD_BYTES,
+  safeErrorResponse,
+  validateAudioUpload,
+} from "@/lib/security";
+import {
   SUPPORTED_LANGUAGES,
   type FamilyEntry,
   type IndianLanguageCode,
@@ -71,6 +77,12 @@ interface RawFamilyExtraction {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = guardApiRequest(request, {
+    bucket: "family_log",
+    maxBodyBytes: MAX_AUDIO_UPLOAD_BYTES + 64 * 1024,
+  });
+  if (guard.response) return guard.response;
+
   try {
     const contentTypeHeader = request.headers.get("content-type") || "";
     let audioFile: File | null = null;
@@ -85,11 +97,18 @@ export async function POST(request: NextRequest) {
       const formData = await request.formData();
       const audioEntry = formData.get("audio");
       if (audioEntry instanceof File && audioEntry.size > 0) {
+        const audioErr = validateAudioUpload(audioEntry);
+        if (audioErr) {
+          return NextResponse.json(
+            { error: audioErr },
+            { status: 400, headers: guard.headers }
+          );
+        }
         audioFile = audioEntry;
       }
-      inputText = safeString(formData.get("text"));
-      memberName = safeString(formData.get("memberName"), memberName);
-      memberRole = safeString(formData.get("memberRole"), memberRole);
+      inputText = safeString(formData.get("text")).slice(0, 1200);
+      memberName = safeString(formData.get("memberName"), memberName).slice(0, 60);
+      memberRole = safeString(formData.get("memberRole"), memberRole).slice(0, 60);
       const rawSpoken = formData.get("spokenLanguage");
       if (typeof rawSpoken === "string" && rawSpoken.trim()) {
         spokenLanguage = normalizeLanguage(rawSpoken, "hi-IN");
@@ -103,12 +122,12 @@ export async function POST(request: NextRequest) {
       } catch {
         return NextResponse.json(
           { error: "Invalid JSON request body." },
-          { status: 400 }
+          { status: 400, headers: guard.headers }
         );
       }
-      inputText = safeString(body.text);
-      memberName = safeString(body.memberName, memberName);
-      memberRole = safeString(body.memberRole, memberRole);
+      inputText = safeString(body.text).slice(0, 1200);
+      memberName = safeString(body.memberName, memberName).slice(0, 60);
+      memberRole = safeString(body.memberRole, memberRole).slice(0, 60);
       if (typeof body.spokenLanguage === "string" && body.spokenLanguage.trim()) {
         spokenLanguage = normalizeLanguage(body.spokenLanguage, "hi-IN");
         explicitSpokenLang = true;
@@ -262,10 +281,16 @@ Note: "${cleanedDictation}"`,
       createdAt: new Date().toISOString(),
     };
 
-    return NextResponse.json({ entry, productsUsed });
+    return NextResponse.json(
+      { entry, productsUsed },
+      { headers: guard.headers }
+    );
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to log family voice expense.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeErrorResponse(
+      "family-log",
+      err,
+      "Failed to log family voice expense. Please try again.",
+      guard.headers
+    );
   }
 }

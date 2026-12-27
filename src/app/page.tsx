@@ -115,6 +115,7 @@ export default function OverviewPage() {
     leaks,
     transactions,
     onboardingDismissed,
+    onboardingForced,
     warranties,
     cooldowns,
     resolveCooldown,
@@ -135,7 +136,8 @@ export default function OverviewPage() {
   const [isTranslating, setIsTranslating] = useState(false);
 
   const showOnboarding =
-    leaks.length === 0 && transactions.length === 0 && !onboardingDismissed;
+    onboardingForced ||
+    (leaks.length === 0 && transactions.length === 0 && !onboardingDismissed);
 
   const activeLang =
     SUPPORTED_LANGUAGES.find((item) => item.code === language) ??

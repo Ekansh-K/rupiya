@@ -10,6 +10,12 @@ import {
 } from "@/lib/sarvam";
 import { lumpSumToSipValue, monthlyLeakToSipValue } from "@/lib/finance";
 import {
+  guardApiRequest,
+  MAX_DOCUMENT_UPLOAD_BYTES,
+  safeErrorResponse,
+  validateDocumentUpload,
+} from "@/lib/security";
+import {
   SUPPORTED_LANGUAGES,
   type ActivityTransaction,
   type ConvenienceTaxBreakdown,
@@ -326,6 +332,12 @@ Rules:
 - Include up to 6 highest-impact leaks sorted by financial impact.`;
 
 export async function POST(request: NextRequest) {
+  const guard = guardApiRequest(request, {
+    bucket: "xray",
+    maxBodyBytes: MAX_DOCUMENT_UPLOAD_BYTES + 128 * 1024,
+  });
+  if (guard.response) return guard.response;
+
   try {
     const contentTypeHeader = request.headers.get("content-type") || "";
     let uploadedFile: File | null = null;
@@ -338,13 +350,23 @@ export async function POST(request: NextRequest) {
       const formData = await request.formData();
       const fileEntry = formData.get("file");
       if (fileEntry instanceof File && fileEntry.size > 0) {
+        const docErr = validateDocumentUpload(fileEntry);
+        if (docErr) {
+          return NextResponse.json(
+            { error: docErr },
+            { status: 400, headers: guard.headers }
+          );
+        }
         uploadedFile = fileEntry;
       }
-      rawText = safeString(formData.get("rawText"));
-      sourceLabel = safeString(formData.get("sourceLabel"));
+      rawText = safeString(formData.get("rawText")).slice(0, 25000);
+      sourceLabel = safeString(formData.get("sourceLabel")).slice(0, 140);
       language = normalizeLanguage(formData.get("language"));
       const hintVal = formData.get("docTypeHint");
-      docTypeHint = typeof hintVal === "string" && hintVal.trim() ? hintVal.trim() : undefined;
+      docTypeHint =
+        typeof hintVal === "string" && hintVal.trim()
+          ? hintVal.trim().slice(0, 48)
+          : undefined;
     } else {
       let body: Record<string, unknown>;
       try {
@@ -352,19 +374,19 @@ export async function POST(request: NextRequest) {
       } catch {
         return NextResponse.json(
           { error: "Invalid JSON request body." },
-          { status: 400 }
+          { status: 400, headers: guard.headers }
         );
       }
-      rawText = safeString(body.rawText);
-      sourceLabel = safeString(body.sourceLabel);
+      rawText = safeString(body.rawText).slice(0, 25000);
+      sourceLabel = safeString(body.sourceLabel).slice(0, 140);
       language = normalizeLanguage(body.language);
-      docTypeHint = safeString(body.docTypeHint) || undefined;
+      docTypeHint = safeString(body.docTypeHint).slice(0, 48) || undefined;
     }
 
     if (!uploadedFile && !rawText) {
       return NextResponse.json(
         { error: "Please upload a bill/statement file or paste document text to scan." },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
@@ -737,10 +759,13 @@ ${extractedDocText.slice(0, 14000)}`;
       scannedAt: new Date().toISOString(),
     };
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, { headers: guard.headers });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to complete Money Leak X-Ray scan.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeErrorResponse(
+      "xray",
+      err,
+      "Failed to complete Money Leak X-Ray scan. Please try again.",
+      guard.headers
+    );
   }
 }

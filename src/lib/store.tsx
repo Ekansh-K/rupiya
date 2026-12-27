@@ -130,6 +130,10 @@ const INITIAL_PROFILE: UserFinancialProfile = {
   savingsGoalName: "Emergency Fund",
   savingsGoalTargetInr: 200000,
   savingsGoalCurrentInr: 68000,
+  discussionStyle: "firm_disapproval",
+  rebuttalStyle: "challenge_excuses",
+  preferredPersona: "indian_papa",
+  personaManuallyOverridden: false,
 };
 
 const INITIAL_LEAKS: MoneyLeak[] = [
@@ -352,6 +356,10 @@ function createFreshUserState(): PersistedState {
       savingsGoalName: "Emergency Fund",
       savingsGoalTargetInr: 100000,
       savingsGoalCurrentInr: 0,
+      discussionStyle: "firm_disapproval",
+      rebuttalStyle: "challenge_excuses",
+      preferredPersona: "indian_papa",
+      personaManuallyOverridden: false,
     },
     lastScanResult: null,
     onboardingDismissed: false,
@@ -410,7 +418,9 @@ interface ChupkeSeContextValue {
   leaks: MoneyLeak[];
   transactions: ActivityTransaction[];
   onboardingDismissed: boolean;
+  onboardingForced: boolean;
   completeOnboarding: (patch?: Partial<UserFinancialProfile>) => void;
+  reopenOnboarding: () => void;
   liveSmsBanner: IngestedSmsEvent | null;
   ingestLiveSmsEvent: (event: IngestedSmsEvent) => void;
   dismissLiveSmsBanner: () => void;
@@ -452,6 +462,7 @@ const ChupkeSeContext = createContext<ChupkeSeContextValue | null>(null);
 export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
   const [activeProfileId, setActiveProfileId] = useState<DevProfileId>("demo");
   const [state, setState] = useState<PersistedState>(createDefaultState);
+  const [onboardingForced, setOnboardingForced] = useState(false);
   const [activeRecoveryLeak, setActiveRecoveryLeak] =
     useState<MoneyLeak | null>(null);
   const activeRecoveryLeakRef = useRef<MoneyLeak | null>(null);
@@ -577,6 +588,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
 
   const completeOnboarding = useCallback(
     (patch?: Partial<UserFinancialProfile>) => {
+      setOnboardingForced(false);
       setState((prev) => ({
         ...prev,
         profile: patch ? { ...prev.profile, ...patch } : prev.profile,
@@ -585,6 +597,10 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+  const reopenOnboarding = useCallback(() => {
+    setOnboardingForced(true);
+  }, []);
 
   const ingestLiveSmsEvent = useCallback((event: IngestedSmsEvent) => {
     if (seenSmsIdsRef.current.has(event.id)) return;
@@ -914,7 +930,9 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       leaks: state.leaks,
       transactions: state.transactions,
       onboardingDismissed: state.onboardingDismissed,
+      onboardingForced,
       completeOnboarding,
+      reopenOnboarding,
       liveSmsBanner,
       ingestLiveSmsEvent,
       dismissLiveSmsBanner,
@@ -944,7 +962,9 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       resetFreshProfile,
       state,
       setLanguage,
+      onboardingForced,
       completeOnboarding,
+      reopenOnboarding,
       liveSmsBanner,
       ingestLiveSmsEvent,
       dismissLiveSmsBanner,

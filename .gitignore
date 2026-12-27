@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# product demo video studio (kept local, excluded from web repo/Vercel)
+/video/
+/demo-video/

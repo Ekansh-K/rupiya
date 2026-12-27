@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { translateMayura } from "@/lib/sarvam";
+import { guardApiRequest, safeErrorResponse } from "@/lib/security";
 import {
   SUPPORTED_LANGUAGES,
   type IndianLanguageCode,
@@ -9,6 +10,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_BATCH_SIZE = 12;
+const MAX_ITEM_CHARS = 600;
+const MAX_TOTAL_CHARS = 4000;
 
 const VALID_LANGUAGES = new Set<IndianLanguageCode>(
   SUPPORTED_LANGUAGES.map((l) => l.code)
@@ -28,6 +31,12 @@ interface TranslateRequestBody {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = guardApiRequest(request, {
+    bucket: "translate",
+    maxBodyBytes: 32 * 1024,
+  });
+  if (guard.response) return guard.response;
+
   try {
     let body: TranslateRequestBody;
     try {
@@ -35,28 +44,28 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON request body." },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
     if (!Array.isArray(body.texts) || body.texts.length === 0) {
       return NextResponse.json(
         { error: "`texts` must be a non-empty array of strings." },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
     if (body.texts.length > MAX_BATCH_SIZE) {
       return NextResponse.json(
         { error: `Maximum ${MAX_BATCH_SIZE} strings allowed per batch.` },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
     if (!isValidLanguage(body.targetLanguage)) {
       return NextResponse.json(
         { error: "A valid `targetLanguage` (IndianLanguageCode) is required." },
-        { status: 400 }
+        { status: 400, headers: guard.headers }
       );
     }
 
@@ -69,8 +78,19 @@ export async function POST(request: NextRequest) {
           : "auto";
 
     const texts: string[] = body.texts.map((item) =>
-      typeof item === "string" ? item : String(item ?? "")
+      (typeof item === "string" ? item : String(item ?? "")).slice(
+        0,
+        MAX_ITEM_CHARS
+      )
     );
+
+    const totalChars = texts.reduce((sum, item) => sum + item.length, 0);
+    if (totalChars > MAX_TOTAL_CHARS) {
+      return NextResponse.json(
+        { error: `Total translation payload exceeds ${MAX_TOTAL_CHARS} characters.` },
+        { status: 400, headers: guard.headers }
+      );
+    }
 
     const t0 = Date.now();
     const translations = await Promise.all(
@@ -82,10 +102,16 @@ export async function POST(request: NextRequest) {
     );
     const latencyMs = Date.now() - t0;
 
-    return NextResponse.json({ translations, latencyMs });
+    return NextResponse.json(
+      { translations, latencyMs },
+      { headers: guard.headers }
+    );
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to translate texts.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return safeErrorResponse(
+      "translate",
+      err,
+      "Failed to translate texts. Please try again.",
+      guard.headers
+    );
   }
 }
