@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
+  FileText,
   Landmark,
   Loader2,
   MessageCircle,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useChupkeSe } from "@/lib/store";
+import { LiftText } from "@/components/LiftText";
 import { formatINR } from "@/lib/finance";
 import {
   SUPPORTED_LANGUAGES,
@@ -117,7 +119,13 @@ function RecoveryDrawerPanel({
   const [isDesktop] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 640 : true
   );
-  const [activeTab, setActiveTab] = useState<DrawerTab>("email");
+  const [activeTab, setActiveTab] = useState<DrawerTab>(() =>
+    leak.category === "upi_autopay_trap" ? "revoke" : "email"
+  );
+  const [recordingRecovery, setRecordingRecovery] = useState(false);
+  const [recoveryInput, setRecoveryInput] = useState<string>(() =>
+    String(leak.recoveredAmountInr ?? leak.amountInr)
+  );
   const [editedEmailByKey, setEditedEmailByKey] = useState<
     Record<string, string>
   >({});
@@ -208,9 +216,16 @@ function RecoveryDrawerPanel({
     };
   }, [leak, language, cacheKey, kit, onCacheKit, retryToken]);
 
-  const recoveryAmount = leak.isRecurringMonthly
-    ? leak.annualizedDrainInr
-    : leak.amountInr;
+  const parsedRecoveryAmount =
+    recoveryInput.trim() === "" ? NaN : Number(recoveryInput);
+  const isRecoveryAmountValid =
+    Number.isFinite(parsedRecoveryAmount) && parsedRecoveryAmount >= 0;
+
+  const handleSubmitRecovery = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!isRecoveryAmountValid) return;
+    onMarkRecovered(Math.round(parsedRecoveryAmount));
+  };
 
   const emailBody = kit
     ? (editedEmailByKey[cacheKey] ?? kit.disputeEmailBody)
@@ -432,6 +447,41 @@ function RecoveryDrawerPanel({
           data-lenis-prevent
           className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-3.5"
         >
+          {/* Expandable Evidence & Guidance */}
+          <details className="editorial-card group overflow-hidden">
+            <summary className="list-none [&::-webkit-details-marker]:hidden px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none">
+              <span className="inline-flex items-center gap-2 text-[12.5px] font-semibold text-[var(--ink-primary)]">
+                <FileText
+                  className="h-3.5 w-3.5 text-[var(--ink-secondary)] shrink-0"
+                  strokeWidth={1.7}
+                />
+                <span>Evidence &amp; guidance</span>
+              </span>
+              <ChevronDown
+                className="h-4 w-4 text-[var(--ink-muted)] transition-transform duration-200 group-open:rotate-180 shrink-0"
+                strokeWidth={1.7}
+              />
+            </summary>
+
+            <div className="px-3.5 pb-3.5 pt-2.5 border-t border-[var(--border-hairline)] space-y-2.5 text-[12.5px]">
+              <p className="text-[var(--ink-secondary)] leading-relaxed">
+                {leak.summary}
+              </p>
+
+              {leak.evidenceSnippet && (
+                <blockquote className="rounded-r-[8px] border-l-2 border-[var(--border-strong)] bg-[var(--bg-well)]/75 px-3 py-2 text-[12px] text-[var(--ink-primary)] leading-snug">
+                  &ldquo;{leak.evidenceSnippet}&rdquo;
+                </blockquote>
+              )}
+
+              {leak.indianRuleHint && (
+                <div className="rounded-[8px] bg-[var(--prism-bg)] border border-[var(--prism-border)] px-3 py-2 text-[12px] text-[var(--prism)] leading-snug">
+                  {leak.indianRuleHint}
+                </div>
+              )}
+            </div>
+          </details>
+
           {isLoadingKit && (
             <div className="editorial-card p-4 space-y-3">
               <div className="flex items-center gap-2 text-[13px] text-[var(--ink-secondary)]">
@@ -518,30 +568,34 @@ function RecoveryDrawerPanel({
                       "email"
                     )
                   }
-                  className="h-9.5 px-4 rounded-[9px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="btn-lift btn-lift-primary h-9.5 px-4 rounded-[9px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center cursor-pointer"
                 >
-                  {copiedTarget === "email" ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" strokeWidth={2} />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      <span>Copy</span>
-                    </>
-                  )}
+                  <LiftText>
+                    {copiedTarget === "email" ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" strokeWidth={1.6} />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </LiftText>
                 </motion.button>
 
                 <a
                   href={mailtoHref}
-                  className="h-9.5 px-4 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-well)] text-[var(--ink-primary)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+                  className="btn-lift btn-lift-surface h-9.5 px-4 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-primary)] text-[13px] font-medium inline-flex items-center"
                 >
-                  <ExternalLink
-                    className="h-3.5 w-3.5 text-[var(--ink-secondary)]"
-                    strokeWidth={1.6}
-                  />
-                  <span>Open Mail</span>
+                  <LiftText>
+                    <ExternalLink
+                      className="btn-lift-sub h-3.5 w-3.5 text-[var(--ink-secondary)]"
+                      strokeWidth={1.6}
+                    />
+                    <span>Open Mail</span>
+                  </LiftText>
                 </a>
               </div>
             </div>
@@ -569,11 +623,11 @@ function RecoveryDrawerPanel({
                       href={app.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-10 px-3 rounded-[10px] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-well)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-center justify-between gap-1.5 text-[12.5px] font-medium text-[var(--ink-primary)] transition-colors"
+                      className="btn-lift btn-lift-surface h-10 px-3 rounded-[10px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] flex items-center justify-between gap-1.5 text-[12.5px] font-medium text-[var(--ink-primary)]"
                     >
                       <span className="truncate">{app.label}</span>
                       <ArrowUpRight
-                        className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0"
+                        className="btn-lift-sub h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0"
                         strokeWidth={1.8}
                       />
                     </a>
@@ -662,7 +716,7 @@ function RecoveryDrawerPanel({
                       onClick={() =>
                         handleCopy(kit.rbiOrNchEscalation, "escalation")
                       }
-                      className="h-8 px-3 rounded-[7px] bg-[var(--bg-surface-elevated)] border border-[var(--warn-border)] hover:bg-[var(--bg-well)] text-[12px] font-medium text-[var(--warn)] inline-flex items-center gap-1.5 cursor-pointer"
+                      className="btn-lift btn-lift-warn h-8 px-3 rounded-[7px] bg-[var(--bg-surface-elevated)] border border-[var(--warn-border)] text-[12px] font-medium text-[var(--warn)] inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       {copiedTarget === "escalation" ? (
                         <>
@@ -696,31 +750,35 @@ function RecoveryDrawerPanel({
                     whileTap={{ scale: 0.98 }}
                     onClick={handleGenerateRehearsalAudio}
                     disabled={isGeneratingAudio}
-                    className="h-8.5 px-3 rounded-[8px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] disabled:opacity-60 text-[var(--btn-primary-ink)] text-[12.5px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="btn-lift btn-lift-primary h-8.5 px-3 rounded-[8px] bg-[var(--btn-primary-bg)] disabled:opacity-60 text-[var(--btn-primary-ink)] text-[12.5px] font-medium inline-flex items-center cursor-pointer"
                   >
                     {isGeneratingAudio ? (
-                      <>
+                      <span className="inline-flex items-center gap-1.5">
                         <Loader2
                           className="h-3.5 w-3.5 animate-spin"
                           strokeWidth={1.8}
                         />
                         <span>Loading…</span>
-                      </>
-                    ) : cachedAudioUrl && isPlayingAudio ? (
-                      <>
-                        <Pause className="h-3.5 w-3.5" strokeWidth={1.6} />
-                        <span>Pause</span>
-                      </>
-                    ) : cachedAudioUrl ? (
-                      <>
-                        <Play className="h-3.5 w-3.5" strokeWidth={1.6} />
-                        <span>Play Audio</span>
-                      </>
+                      </span>
                     ) : (
-                      <>
-                        <Volume2 className="h-3.5 w-3.5" strokeWidth={1.6} />
-                        <span>Play Audio</span>
-                      </>
+                      <LiftText>
+                        {cachedAudioUrl && isPlayingAudio ? (
+                          <>
+                            <Pause className="h-3.5 w-3.5" strokeWidth={1.6} />
+                            <span>Pause</span>
+                          </>
+                        ) : cachedAudioUrl ? (
+                          <>
+                            <Play className="h-3.5 w-3.5" strokeWidth={1.6} />
+                            <span>Play Audio</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                            <span>Play Audio</span>
+                          </>
+                        )}
+                      </LiftText>
                     )}
                   </motion.button>
                 </div>
@@ -778,31 +836,94 @@ function RecoveryDrawerPanel({
         </div>
 
         {/* Sticky Footer */}
-        <div className="bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] px-4 sm:px-5 py-3 pb-safe flex items-center justify-end gap-2 shrink-0">
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.98 }}
-            onClick={onMarkDisputed}
-            disabled={leak.status === "disputed"}
-            className="h-9 px-3.5 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-well)] disabled:opacity-50 text-[var(--ink-primary)] text-[13px] font-medium transition-colors cursor-pointer"
-          >
-            Disputed
-          </motion.button>
+        <div className="bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] px-4 sm:px-5 py-3 pb-safe shrink-0">
+          {recordingRecovery ? (
+            <form
+              onSubmit={handleSubmitRecovery}
+              className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <label
+                  htmlFor="recovery-amount-input"
+                  className="text-[12px] font-medium text-[var(--ink-secondary)] whitespace-nowrap"
+                >
+                  Amount received (₹)
+                </label>
+                <input
+                  id="recovery-amount-input"
+                  type="number"
+                  min="0"
+                  step="1"
+                  inputMode="numeric"
+                  autoFocus
+                  value={recoveryInput}
+                  onChange={(e) => setRecoveryInput(e.target.value)}
+                  className="h-9 w-28 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-strong)] px-2.5 text-[13px] font-semibold tabular-nums text-[var(--ink-primary)] focus:outline-none focus:border-[var(--safe)]"
+                />
+              </div>
 
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.98 }}
-            onClick={() => onMarkRecovered(recoveryAmount)}
-            disabled={leak.status === "recovered"}
-            className="h-9 px-3.5 rounded-[9px] bg-[var(--safe)] hover:opacity-90 disabled:opacity-60 text-[var(--btn-primary-ink)] text-[13px] font-medium tabular-nums inline-flex items-center gap-1.5 transition-opacity cursor-pointer"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span>
-              {leak.status === "recovered"
-                ? "Recovered"
-                : `Recovered (+${formatINR(recoveryAmount)})`}
-            </span>
-          </motion.button>
+              <div className="flex items-center gap-2 ml-auto shrink-0">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => {
+                    setRecoveryInput(
+                      String(leak.recoveredAmountInr ?? leak.amountInr)
+                    );
+                    setRecordingRecovery(false);
+                  }}
+                  className="btn-lift btn-lift-surface h-9 px-3 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] text-[13px] font-medium inline-flex items-center cursor-pointer"
+                >
+                  <LiftText>Cancel</LiftText>
+                </motion.button>
+
+                <motion.button
+                  type="submit"
+                  whileTap={{ scale: 0.98 }}
+                  disabled={!isRecoveryAmountValid}
+                  className="btn-lift btn-lift-safe-solid h-9 px-3.5 rounded-[9px] bg-[var(--safe)] disabled:opacity-50 text-[var(--btn-primary-ink)] text-[13px] font-semibold inline-flex items-center cursor-pointer"
+                >
+                  <LiftText>
+                    <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span>Save</span>
+                  </LiftText>
+                </motion.button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex items-center justify-end gap-2">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                onClick={onMarkDisputed}
+                disabled={leak.status === "disputed"}
+                className="btn-lift btn-lift-surface h-9 px-3.5 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] disabled:opacity-50 text-[var(--ink-primary)] text-[13px] font-medium inline-flex items-center cursor-pointer"
+              >
+                <LiftText>Mark disputed</LiftText>
+              </motion.button>
+
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                onClick={() => {
+                  setRecoveryInput(
+                    String(leak.recoveredAmountInr ?? leak.amountInr)
+                  );
+                  setRecordingRecovery(true);
+                }}
+                className="btn-lift btn-lift-safe-solid h-9 px-3.5 rounded-[9px] bg-[var(--safe)] text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center cursor-pointer"
+              >
+                <LiftText>
+                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  <span>
+                    {leak.status === "recovered"
+                      ? "Update recovery"
+                      : "Record recovery"}
+                  </span>
+                </LiftText>
+              </motion.button>
+            </div>
+          )}
         </div>
       </motion.div>
     </motion.div>

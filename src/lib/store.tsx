@@ -1,5 +1,6 @@
 "use client";
 
+import { MotionConfig } from "motion/react";
 import React, {
   createContext,
   useCallback,
@@ -440,6 +441,8 @@ interface ChupkeSeContextValue {
   totalMonthlyLeaksInr: number;
   totalOneTimeOpenInr: number;
   tenYearSipLostInr: number;
+  recoveredFromLeaksInr: number;
+  rescuedFromCooldownsInr: number;
   totalMoneyRescuedInr: number;
   openLeaksCount: number;
 }
@@ -894,6 +897,8 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       totalMonthlyLeaksInr,
       totalOneTimeOpenInr,
       tenYearSipLostInr: monthlyLeakToSipValue(totalMonthlyLeaksInr),
+      recoveredFromLeaksInr,
+      rescuedFromCooldownsInr,
       totalMoneyRescuedInr: recoveredFromLeaksInr + rescuedFromCooldownsInr,
       openLeaksCount,
     };
@@ -960,7 +965,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ChupkeSeContext.Provider value={value}>
-      {children}
+      <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </ChupkeSeContext.Provider>
   );
 }

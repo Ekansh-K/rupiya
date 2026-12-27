@@ -40,11 +40,10 @@ export const viewport: Viewport = {
   ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: "cover",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('rupiya_theme');if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem('rupiya_palette');if(p&&p!=='jade'){document.documentElement.dataset.palette=p;}var w=localStorage.getItem('rupiya_width');if(w==='normal'||w==='wide'||w==='full'){document.documentElement.dataset.width=w;}var t=localStorage.getItem('rupiya_theme');if(t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,

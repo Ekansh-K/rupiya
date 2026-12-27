@@ -5,13 +5,18 @@ import Link from "next/link";
 import {
   ArrowRight,
   Check,
+  CheckCircle2,
+  ChevronDown,
   Languages,
   Loader2,
   ScanLine,
   ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { AppShell } from "@/components/AppShell";
+import { LiftText } from "@/components/LiftText";
+import { OnboardingFlow } from "@/components/OnboardingFlow";
 import { useChupkeSe } from "@/lib/store";
 import { getUiText } from "@/lib/i18n";
 import {
@@ -28,15 +33,6 @@ import {
 
 type QueueFilter = "open" | "disputed" | "recovered";
 type MainTab = "leaks" | "activity";
-
-const INCOME_CHIPS = [
-  { label: "₹40k", value: 40000 },
-  { label: "₹75k", value: 75000 },
-  { label: "₹1.2L", value: 120000 },
-  { label: "₹2L", value: 200000 },
-] as const;
-
-const GOAL_CHIPS = ["Emergency Fund", "Travel", "Home", "Invest"] as const;
 
 function getCategoryBadgeClasses(tone: "danger" | "warn" | "prism"): string {
   switch (tone) {
@@ -119,21 +115,19 @@ export default function OverviewPage() {
     leaks,
     transactions,
     onboardingDismissed,
-    completeOnboarding,
     warranties,
     cooldowns,
     resolveCooldown,
     openRecoveryDrawer,
     totalMonthlyLeaksInr,
     tenYearSipLostInr,
-    totalMoneyRescuedInr,
+    recoveredFromLeaksInr,
+    rescuedFromCooldownsInr,
   } = useChupkeSe();
 
   const isEn = language === "en-IN";
   const [mainTab, setMainTab] = useState<MainTab>("leaks");
   const [filter, setFilter] = useState<QueueFilter>("open");
-  const [selectedIncome, setSelectedIncome] = useState<number>(75000);
-  const [selectedGoal, setSelectedGoal] = useState<string>("Emergency Fund");
   const [translatedByLang, setTranslatedByLang] = useState<
     Partial<Record<IndianLanguageCode, Record<string, string>>>
   >({});
@@ -168,6 +162,11 @@ export default function OverviewPage() {
   const filteredLeaks = useMemo(
     () => leaks.filter((leak) => leak.status === filter),
     [leaks, filter]
+  );
+
+  const topOpenLeak = useMemo(
+    () => leaks.find((leak) => leak.status === "open") ?? null,
+    [leaks]
   );
 
   const coolingItems = useMemo(
@@ -291,162 +290,122 @@ export default function OverviewPage() {
     { id: "activity", label: "Activity", count: transactions.length },
   ];
 
+  if (showOnboarding) {
+    return <OnboardingFlow />;
+  }
+
   return (
     <AppShell title={isEn ? "Overview" : getUiText(language, "navOverview")}>
-      {/* Primary Dark Forest Hero Card */}
-      <section aria-label="Monthly Leaks">
-        <div className="forest-dark-card p-5 sm:p-6">
-          <div className="text-[12px] font-medium text-[var(--hero-muted)]">
-            {isEn ? "Monthly Leaks" : getUiText(language, "kpiMonthlyLeaks")}
-          </div>
+      {/* Top Row: Dark Forest Hero Card + Split Recoveries/Skipped Card */}
+      <section
+        aria-label="Summary"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
+      >
+        {/* Left: Dark Forest Hero Card with Engraved ₹ Watermark */}
+        <div className="lg:col-span-8 forest-dark-card p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="text-[12px] font-medium text-[var(--hero-muted)]">
+              {isEn
+                ? "Monthly charges to review"
+                : getUiText(language, "kpiMonthlyLeaks")}
+            </div>
 
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <span className="font-display tabular-nums text-[38px] sm:text-[46px] font-semibold tracking-[-0.03em] text-[var(--hero-ink)] leading-none">
-              {formatINR(totalMonthlyLeaksInr)}
-            </span>
-            <span className="text-[15px] font-medium text-[var(--hero-muted)]">
-              /mo
-            </span>
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-black/20 border border-[var(--hero-border)] px-3 py-1 text-[12px] text-[var(--hero-ink)] tabular-nums">
-              10-yr SIP:
-              <span className="ml-1 font-semibold text-[#E88270]">
-                {formatINRCompact(tenYearSipLostInr)}
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="font-display tabular-nums text-[38px] sm:text-[46px] font-semibold tracking-[-0.03em] text-[var(--hero-ink)] leading-none">
+                {formatINR(totalMonthlyLeaksInr)}
               </span>
-            </span>
-            <span className="inline-flex items-center rounded-full bg-white/10 border border-[var(--hero-border)] px-3 py-1 text-[12px] text-[var(--hero-ink)] tabular-nums">
-              Rescued:
-              <span className="ml-1 font-semibold text-[var(--hero-muted)]">
-                {formatINR(totalMoneyRescuedInr)}
+              <span className="text-[15px] font-medium text-[var(--hero-muted)]">
+                /mo
               </span>
-            </span>
+            </div>
           </div>
 
-          <div className="mt-5 flex items-center gap-2.5">
-            <motion.div whileTap={{ scale: 0.98 }}>
-              <Link
-                href="/xray"
-                className="h-9.5 px-4 rounded-[10px] bg-[var(--forest-parchment)] hover:bg-[var(--hero-ink)] text-[var(--forest-obsidian)] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            {topOpenLeak ? (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                onClick={() => openRecoveryDrawer(topOpenLeak)}
+                className="btn-lift btn-lift-hero-solid h-9.5 px-4 rounded-[10px] bg-[var(--hero-ink)] text-[var(--hero-to)] text-[13px] font-semibold inline-flex items-center cursor-pointer max-w-full"
               >
-                <ScanLine className="h-3.5 w-3.5" strokeWidth={1.8} />
-                <span>
-                  {isEn ? "Scan Bill" : getUiText(language, "ctaScanShort")}
-                </span>
-              </Link>
-            </motion.div>
+                <LiftText>
+                  <span className="truncate">
+                    Review {topOpenLeak.merchant}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                </LiftText>
+              </motion.button>
+            ) : (
+              <motion.div whileTap={{ scale: 0.98 }}>
+                <Link
+                  href="/xray"
+                  className="btn-lift btn-lift-hero-solid h-9.5 px-4 rounded-[10px] bg-[var(--hero-ink)] text-[var(--hero-to)] text-[13px] font-semibold inline-flex items-center"
+                >
+                  <LiftText>
+                    <ScanLine className="h-3.5 w-3.5" strokeWidth={1.8} />
+                    <span>
+                      {isEn ? "Scan bill" : getUiText(language, "ctaScanShort")}
+                    </span>
+                  </LiftText>
+                </Link>
+              </motion.div>
+            )}
 
             <motion.div whileTap={{ scale: 0.98 }}>
               <Link
                 href="/firewall"
-                className="h-9.5 px-4 rounded-[10px] bg-white/10 hover:bg-white/15 border border-[var(--hero-border)] text-[var(--hero-ink)] text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors"
+                className="btn-lift btn-lift-hero-ghost h-9.5 px-4 rounded-[10px] bg-white/10 border border-[var(--hero-border)] text-[var(--hero-ink)] text-[13px] font-medium inline-flex items-center"
               >
-                <ShieldAlert
-                  className="h-3.5 w-3.5 text-[var(--hero-muted)]"
-                  strokeWidth={1.7}
-                />
-                <span>
-                  {isEn ? "Check Spend" : getUiText(language, "navFirewall")}
-                </span>
+                <LiftText>
+                  <ShieldAlert
+                    className="btn-lift-sub h-3.5 w-3.5 text-[var(--hero-muted)]"
+                    strokeWidth={1.7}
+                  />
+                  <span>
+                    {isEn ? "Check spend" : getUiText(language, "navFirewall")}
+                  </span>
+                </LiftText>
               </Link>
             </motion.div>
           </div>
         </div>
-      </section>
 
-      {/* Clean 2-Step First-Time Onboarding */}
-      {showOnboarding && (
-        <section aria-label="Quick setup" className="mt-5">
-          <div className="editorial-card p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[14.5px] font-semibold text-[var(--ink-primary)]">
-                Quick Setup
-              </h2>
-              <button
-                type="button"
-                onClick={() => completeOnboarding()}
-                className="text-[12px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer"
-              >
-                Skip
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Step 1: Monthly Income */}
-              <div className="space-y-2">
-                <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
-                  1. Monthly Income
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {INCOME_CHIPS.map((chip) => {
-                    const active = selectedIncome === chip.value;
-                    return (
-                      <motion.button
-                        key={chip.value}
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        onClick={() => setSelectedIncome(chip.value)}
-                        className={`h-8.5 px-3 rounded-full text-[12.5px] font-medium tabular-nums border transition-colors cursor-pointer ${
-                          active
-                            ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                            : "bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                        }`}
-                      >
-                        {chip.label}
-                      </motion.button>
-                    );
-                  })}
-                </div>
+        {/* Right: Split Outcomes Card (Recorded Recoveries + Purchases Skipped) */}
+        <div className="lg:col-span-4 editorial-card p-5 flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[12px] font-medium text-[var(--ink-muted)]">
+                Recorded recoveries
               </div>
-
-              {/* Step 2: Savings Goal */}
-              <div className="space-y-2">
-                <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
-                  2. Savings Goal
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {GOAL_CHIPS.map((goal) => {
-                    const active = selectedGoal === goal;
-                    return (
-                      <motion.button
-                        key={goal}
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        onClick={() => setSelectedGoal(goal)}
-                        className={`h-8.5 px-3 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer ${
-                          active
-                            ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                            : "bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-                        }`}
-                      >
-                        {goal}
-                      </motion.button>
-                    );
-                  })}
-                </div>
+              <div className="mt-1 text-[24px] sm:text-[26px] font-semibold tracking-tight tabular-nums text-[var(--ink-primary)] leading-tight">
+                {formatINR(recoveredFromLeaksInr)}
               </div>
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.98 }}
-                onClick={() =>
-                  completeOnboarding({
-                    monthlyIncomeInr: selectedIncome,
-                    savingsGoalName: selectedGoal,
-                  })
-                }
-                className="h-9 px-4 rounded-[10px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <span>Save & Continue</span>
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
-              </motion.button>
-            </div>
+            <span className="h-8 w-8 rounded-full bg-[var(--safe-bg)] border border-[var(--safe-border)] text-[var(--safe)] inline-flex items-center justify-center shrink-0">
+              <CheckCircle2 className="h-4 w-4" strokeWidth={1.8} />
+            </span>
           </div>
-        </section>
-      )}
+
+          <div
+            aria-hidden="true"
+            className="my-3.5 border-t border-[var(--border-hairline)]"
+          />
+
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[12px] font-medium text-[var(--ink-muted)]">
+                Purchases skipped
+              </div>
+              <div className="mt-1 text-[24px] sm:text-[26px] font-semibold tracking-tight tabular-nums text-[var(--ink-primary)] leading-tight">
+                {formatINR(rescuedFromCooldownsInr)}
+              </div>
+            </div>
+            <span className="h-8 w-8 rounded-full bg-[var(--prism-bg)] border border-[var(--prism-border)] text-[var(--prism)] inline-flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.8} />
+            </span>
+          </div>
+        </div>
+      </section>
 
       {/* Main Content Grid */}
       <section className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -504,7 +463,7 @@ export default function OverviewPage() {
                     whileTap={{ scale: 0.98 }}
                     onClick={handleTranslateLeaks}
                     disabled={isTranslating}
-                    className="h-8 px-2.5 rounded-full bg-[var(--prism-bg)] hover:opacity-90 border border-[var(--prism-border)] disabled:opacity-60 text-[var(--prism)] text-[12px] font-medium inline-flex items-center gap-1.5 transition-opacity cursor-pointer"
+                    className="btn-lift btn-lift-prism h-8 px-2.5 rounded-full bg-[var(--prism-bg)] border border-[var(--prism-border)] disabled:opacity-60 text-[var(--prism)] text-[12px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     {isTranslating ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -585,10 +544,12 @@ export default function OverviewPage() {
                 {leaks.length === 0 && (
                   <Link
                     href="/xray"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] px-4 text-[12.5px] font-semibold transition-colors"
+                    className="btn-lift btn-lift-primary inline-flex h-9 items-center rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] px-4 text-[12.5px] font-semibold"
                   >
-                    <ScanLine className="h-3.5 w-3.5" strokeWidth={1.7} />
-                    <span>Scan your first bill</span>
+                    <LiftText>
+                      <ScanLine className="h-3.5 w-3.5" strokeWidth={1.7} />
+                      <span>Scan your first bill</span>
+                    </LiftText>
                   </Link>
                 )}
               </div>
@@ -648,18 +609,20 @@ export default function OverviewPage() {
                             type="button"
                             whileTap={{ scale: 0.98 }}
                             onClick={() => openRecoveryDrawer(leak)}
-                            className={`h-8 px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                            className={`btn-lift h-8 px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center cursor-pointer ${
                               isRecovered
-                                ? "bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-                                : "bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)]"
+                                ? "btn-lift-surface bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)]"
+                                : "btn-lift-primary bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]"
                             }`}
                           >
-                            <span>
-                              {isEn
-                                ? "Recover"
-                                : getUiText(language, "ctaRecover")}
-                            </span>
-                            <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
+                            <LiftText>
+                              <span>
+                                {isEn
+                                  ? "Recover"
+                                  : getUiText(language, "ctaRecover")}
+                              </span>
+                              <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
+                            </LiftText>
                           </motion.button>
                         </div>
                       </div>
@@ -675,10 +638,12 @@ export default function OverviewPage() {
               </p>
               <Link
                 href="/xray"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] px-4 text-[12.5px] font-semibold transition-colors"
+                className="btn-lift btn-lift-primary inline-flex h-9 items-center rounded-full bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] px-4 text-[12.5px] font-semibold"
               >
-                <ScanLine className="h-3.5 w-3.5" strokeWidth={1.7} />
-                <span>Scan statement or SMS</span>
+                <LiftText>
+                  <ScanLine className="h-3.5 w-3.5" strokeWidth={1.7} />
+                  <span>Scan statement or SMS</span>
+                </LiftText>
               </Link>
             </div>
           ) : (
@@ -731,7 +696,7 @@ export default function OverviewPage() {
                             resolveLeakForTransaction(txn, leaks)
                           )
                         }
-                        className="shrink-0 inline-flex items-center gap-1 rounded-[6px] bg-[var(--danger-bg)] hover:opacity-90 border border-[var(--danger-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)] transition-opacity cursor-pointer"
+                        className="btn-lift btn-lift-danger shrink-0 inline-flex items-center gap-1 rounded-[6px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)] cursor-pointer"
                       >
                         <span>Leak</span>
                         <ArrowRight className="h-2.5 w-2.5" strokeWidth={2} />
@@ -746,49 +711,11 @@ export default function OverviewPage() {
 
         {/* Compact Side Rail */}
         <div className="lg:col-span-4 space-y-4">
-          {/* Mini Leak Mix Bar */}
-          <div className="editorial-card p-4">
-            <div
-              className="h-1.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-well)] gap-[2px]"
-              role="img"
-              aria-label="Leak category mix"
-            >
-              {leakBreakdown.map((bucket) =>
-                bucket.pct > 0 ? (
-                  <div
-                    key={bucket.id}
-                    style={{
-                      width: `${bucket.pct}%`,
-                      backgroundColor: bucket.color,
-                    }}
-                    className="h-full first:rounded-l-full last:rounded-r-full"
-                  />
-                ) : null
-              )}
-            </div>
-            <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-secondary)]">
-              {leakBreakdown.map((bucket) => (
-                <span
-                  key={bucket.id}
-                  className="inline-flex items-center gap-1.5 tabular-nums min-w-0"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{ backgroundColor: bucket.color }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{bucket.label}</span>
-                  <span className="text-[var(--ink-muted)]">{bucket.pct}%</span>
-                </span>
-              ))}
-            </div>
-          </div>
-
-          {/* Cooldowns */}
+          {/* On hold (Cooldowns) */}
           <div className="editorial-card p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
-                {isEn ? "Cooldowns" : getUiText(language, "cooldownVaultTitle")}
+                {isEn ? "On hold" : getUiText(language, "cooldownVaultTitle")}
               </h2>
               <Link
                 href="/firewall"
@@ -824,17 +751,17 @@ export default function OverviewPage() {
                         type="button"
                         whileTap={{ scale: 0.98 }}
                         onClick={() => resolveCooldown(item.id, "rescued")}
-                        className="h-7 px-2.5 rounded-[7px] bg-[var(--safe-bg)] hover:opacity-90 border border-[var(--safe-border)] text-[var(--safe)] text-[11.5px] font-semibold transition-opacity cursor-pointer"
+                        className="btn-lift btn-lift-safe h-7 px-2.5 rounded-[7px] bg-[var(--safe-bg)] border border-[var(--safe-border)] text-[var(--safe)] text-[11.5px] font-semibold cursor-pointer"
                       >
-                        Saved
+                        <span>Saved</span>
                       </motion.button>
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.98 }}
                         onClick={() => resolveCooldown(item.id, "bought")}
-                        className="h-7 px-2.5 rounded-[7px] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-well)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] text-[11.5px] font-medium transition-colors cursor-pointer"
+                        className="btn-lift btn-lift-surface h-7 px-2.5 rounded-[7px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] text-[11.5px] font-medium cursor-pointer"
                       >
-                        Bought
+                        <span>Bought</span>
                       </motion.button>
                     </div>
                   </li>
@@ -891,6 +818,79 @@ export default function OverviewPage() {
               </ul>
             )}
           </div>
+
+          {/* Collapsible Annual Impact Disclosure */}
+          <details className="editorial-card group overflow-hidden">
+            <summary className="list-none [&::-webkit-details-marker]:hidden px-4 py-3.5 flex items-center justify-between gap-2 cursor-pointer select-none">
+              <span className="text-[14px] font-semibold text-[var(--ink-primary)]">
+                Annual impact
+              </span>
+              <span className="inline-flex items-center gap-2 shrink-0">
+                <span className="tabular-nums text-[12.5px] font-semibold text-[var(--danger)]">
+                  {formatINRCompact(tenYearSipLostInr)}
+                </span>
+                <ChevronDown
+                  className="h-4 w-4 text-[var(--ink-muted)] transition-transform duration-200 group-open:rotate-180"
+                  strokeWidth={1.75}
+                />
+              </span>
+            </summary>
+
+            <div className="px-4 pb-4 pt-3 border-t border-[var(--border-hairline)] space-y-3.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <div>
+                  <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                    10-year SIP projection
+                  </div>
+                  <div className="text-[11.5px] text-[var(--ink-muted)]">
+                    {formatINR(totalMonthlyLeaksInr * 12)}/yr at 12% p.a.
+                  </div>
+                </div>
+                <span className="tabular-nums text-[16px] font-semibold text-[var(--danger)] shrink-0">
+                  {formatINRCompact(tenYearSipLostInr)}
+                </span>
+              </div>
+
+              <div>
+                <div
+                  className="h-1.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-well)] gap-[2px]"
+                  role="img"
+                  aria-label="Leak category mix"
+                >
+                  {leakBreakdown.map((bucket) =>
+                    bucket.pct > 0 ? (
+                      <div
+                        key={bucket.id}
+                        style={{
+                          width: `${bucket.pct}%`,
+                          backgroundColor: bucket.color,
+                        }}
+                        className="h-full first:rounded-l-full last:rounded-r-full"
+                      />
+                    ) : null
+                  )}
+                </div>
+                <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-secondary)]">
+                  {leakBreakdown.map((bucket) => (
+                    <span
+                      key={bucket.id}
+                      className="inline-flex items-center gap-1.5 tabular-nums min-w-0"
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: bucket.color }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{bucket.label}</span>
+                      <span className="text-[var(--ink-muted)]">
+                        {bucket.pct}%
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
       </section>
     </AppShell>

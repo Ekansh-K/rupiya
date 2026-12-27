@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -12,15 +12,15 @@ import {
   Languages,
   LayoutGrid,
   Loader2,
-  Plus,
   Radio,
   ScanLine,
+  Settings,
   ShieldAlert,
   Users,
   X,
   Zap,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useChupkeSe } from "@/lib/store";
 import { getUiText } from "@/lib/i18n";
 import { calcWorkHours, formatINR } from "@/lib/finance";
@@ -30,7 +30,9 @@ import {
   type IngestedSmsEvent,
 } from "@/types/chupkese";
 import { RecoveryDrawer } from "@/components/RecoveryDrawer";
+import { LiftText } from "@/components/LiftText";
 import { RupiyaLogo } from "@/components/RupiyaLogo";
+import { SettingsModal } from "@/components/SettingsModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export interface AppShellProps {
@@ -41,6 +43,17 @@ export interface AppShellProps {
 }
 
 const SPRING_PILL = { type: "spring", stiffness: 440, damping: 32 } as const;
+
+const MotionLink = motion.create(Link);
+const ROW_STEP = 52;
+const BUBBLE_SPRING = { type: "spring", stiffness: 380, damping: 30, mass: 0.8 } as const;
+const ORB_SPRING = { type: "spring", stiffness: 380, damping: 28 } as const;
+
+let persistedDockHover: { index: number; hovered: boolean } = {
+  index: 0,
+  hovered: false,
+};
+let persistedActiveIndex = 0;
 
 interface LiveDemoTrigger {
   id: string;
@@ -102,8 +115,51 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
     profile,
   } = useChupkeSe();
 
-  const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const navRef = useRef<HTMLElement>(null);
+  const [bubble, setBubble] = useState(persistedDockHover);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+  const expandedIndex = bubble.hovered ? bubble.index : focusedIndex;
+  const bubbleTransition = reduceMotion ? { duration: 0 } : BUBBLE_SPRING;
+  const orbTransition = reduceMotion ? { duration: 0 } : ORB_SPRING;
+  const mobileTransition = reduceMotion ? { duration: 0 } : SPRING_PILL;
+
+  const updateBubble = useCallback(
+    (next: { index: number; hovered: boolean }) => {
+      persistedDockHover = next;
+      setBubble((prev) =>
+        prev.index === next.index && prev.hovered === next.hovered ? prev : next
+      );
+    },
+    []
+  );
+
+  // If AppShell remounts with hovered=true after a route click and the pointer
+  // has already drifted outside the sidebar, collapse cleanly on next move.
+  useEffect(() => {
+    if (!bubble.hovered) return;
+    const handlePointerMove = (event: PointerEvent) => {
+      const nav = navRef.current;
+      if (!nav) return;
+      const target = event.target as Node | null;
+      if (target && nav.contains(target)) return;
+      const rect = nav.getBoundingClientRect();
+      const insideRect =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+      if (!insideRect) {
+        updateBubble({ index: persistedDockHover.index, hovered: false });
+      }
+    };
+    window.addEventListener("pointermove", handlePointerMove, {
+      passive: true,
+    });
+    return () => window.removeEventListener("pointermove", handlePointerMove);
+  }, [bubble.hovered, updateBubble]);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [simulatingId, setSimulatingId] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -120,16 +176,15 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
   }, [liveSmsBanner, dismissLiveSmsBanner]);
 
   useEffect(() => {
-    if (!quickMenuOpen && !syncModalOpen) return;
+    if (!syncModalOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setQuickMenuOpen(false);
         setSyncModalOpen(false);
       }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [quickMenuOpen, syncModalOpen]);
+  }, [syncModalOpen]);
 
   const webhookUrl =
     syncModalOpen && typeof window !== "undefined"
@@ -215,28 +270,20 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
     },
   ];
 
-  const quickActions = [
-    {
-      href: "/xray",
-      label: isEn ? "Scan Bill" : getUiText(language, "ctaScanShort"),
-      icon: ScanLine,
-    },
-    {
-      href: "/firewall",
-      label: isEn ? "Check Spend" : getUiText(language, "navFirewall"),
-      icon: ShieldAlert,
-    },
-    {
-      href: "/family",
-      label: isEn ? "Family Note" : getUiText(language, "navFamily"),
-      icon: Users,
-    },
-  ];
-
   const isRouteActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
   };
+
+  const activeIndex = Math.max(
+    0,
+    navItems.findIndex((item) => isRouteActive(item.href))
+  );
+  const [initialActiveIndex] = useState(() => persistedActiveIndex);
+
+  useEffect(() => {
+    persistedActiveIndex = activeIndex;
+  }, [activeIndex]);
 
   const handleLanguageChange = (
     event: React.ChangeEvent<HTMLSelectElement>
@@ -295,10 +342,12 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                   <Link
                     href={otpPrefillHref}
                     onClick={dismissLiveSmsBanner}
-                    className="h-8 px-2.5 rounded-[8px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                    className="btn-lift btn-lift-primary h-8 px-2.5 rounded-[8px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[12px] font-semibold inline-flex items-center whitespace-nowrap"
                   >
-                    <span>Check Spend</span>
-                    <ArrowRight className="h-3 w-3" strokeWidth={2} />
+                    <LiftText>
+                      <span>Check Spend</span>
+                      <ArrowRight className="h-3 w-3" strokeWidth={2} />
+                    </LiftText>
                   </Link>
                   <button
                     type="button"
@@ -336,10 +385,12 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                       }
                       dismissLiveSmsBanner();
                     }}
-                    className="h-8 px-2.5 rounded-[8px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap transition-colors cursor-pointer"
+                    className="btn-lift btn-lift-primary h-8 px-2.5 rounded-[8px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[12px] font-semibold inline-flex items-center whitespace-nowrap cursor-pointer"
                   >
-                    <span>Recover</span>
-                    <ArrowRight className="h-3 w-3" strokeWidth={2} />
+                    <LiftText>
+                      <span>Recover</span>
+                      <ArrowRight className="h-3 w-3" strokeWidth={2} />
+                    </LiftText>
                   </button>
                   <button
                     type="button"
@@ -372,9 +423,147 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
         )}
       </AnimatePresence>
 
-      {/* Desktop Top Header — Centered Floating Matte-Pine Pill Dock */}
+      <nav
+        ref={navRef}
+        aria-label="Primary"
+        onMouseLeave={() =>
+          updateBubble({ index: focusedIndex ?? bubble.index, hovered: false })
+        }
+        className="fixed left-4 top-1/2 -translate-y-1/2 z-40 hidden w-[60px] md:block"
+      >
+        <svg aria-hidden="true" width="0" height="0" className="absolute">
+          <defs>
+            <filter
+              id="rupiya-dock-goo"
+              x="-20%"
+              y="-20%"
+              width="140%"
+              height="140%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feGaussianBlur stdDeviation="8" result="blur" />
+              <feColorMatrix
+                in="blur"
+                type="matrix"
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"
+                result="goo"
+              />
+              <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+            </filter>
+          </defs>
+        </svg>
+
+        {/* Size the filter region for the full 60px-tall bubble without blocking the page. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-[196px] drop-shadow-[0_12px_28px_rgba(17,26,21,0.28)]"
+        >
+          <div className="h-full" style={{ filter: "url(#rupiya-dock-goo)" }}>
+            <div className="h-full w-[60px] rounded-full bg-[var(--dock-solid)]" />
+            <motion.div
+              initial={false}
+              animate={{
+                width: expandedIndex === null ? 60 : 184,
+                y: (expandedIndex ?? bubble.index) * ROW_STEP,
+              }}
+              transition={bubbleTransition}
+              className="absolute left-0 top-0 h-[60px] rounded-full bg-[var(--dock-solid)]"
+            />
+          </div>
+        </div>
+
+        <div className="relative z-10 flex flex-col gap-2 p-2">
+          {/* Geometric Active & Hover Pills (true width + y, exact 22px radius — zero oval distortion!) */}
+          <motion.span
+            aria-hidden="true"
+            initial={false}
+            animate={{
+              y: (expandedIndex ?? bubble.index) * ROW_STEP,
+              width:
+                expandedIndex !== null && expandedIndex !== activeIndex
+                  ? 168
+                  : 44,
+              opacity:
+                expandedIndex !== null && expandedIndex !== activeIndex ? 1 : 0,
+            }}
+            transition={bubbleTransition}
+            className="pointer-events-none absolute left-2 top-2 h-11 rounded-[22px] bg-[var(--dock-pill)]/40"
+          />
+          <motion.span
+            aria-hidden="true"
+            initial={{
+              y: initialActiveIndex * ROW_STEP,
+              width: expandedIndex === initialActiveIndex ? 168 : 44,
+            }}
+            animate={{
+              y: activeIndex * ROW_STEP,
+              width: expandedIndex === activeIndex ? 168 : 44,
+            }}
+            transition={orbTransition}
+            className="pointer-events-none absolute left-2 top-2 h-11 rounded-[22px] bg-[var(--dock-pill)]"
+          />
+
+          {navItems.map((item, index) => {
+            const Icon = item.icon;
+            const active = index === activeIndex;
+            const expanded = index === expandedIndex;
+            return (
+              <MotionLink
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                aria-label={item.label}
+                onMouseEnter={() => updateBubble({ index, hovered: true })}
+                onMouseMove={() => updateBubble({ index, hovered: true })}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(":focus-visible")) {
+                    updateBubble({ index, hovered: false });
+                    setFocusedIndex(index);
+                  }
+                }}
+                onBlur={() => setFocusedIndex(null)}
+                initial={false}
+                animate={{ width: expanded ? 168 : 44 }}
+                transition={bubbleTransition}
+                className={`relative z-10 flex h-11 items-center rounded-[22px] motion-safe:transition-colors ${
+                  active || expanded ? "text-[var(--dock-ink)]" : "text-[var(--dock-muted)]"
+                }`}
+              >
+                <span className="relative z-10 mx-3 inline-flex h-5 w-5 items-center justify-center shrink-0">
+                  <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                  {item.hasDot && (
+                    <span
+                      className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#E88270] ring-1 ring-[var(--dock-solid)]"
+                      title={`${openLeaksCount} open`}
+                      aria-label={`${openLeaksCount} open leaks`}
+                    />
+                  )}
+                </span>
+                <span className="relative z-10 pointer-events-none overflow-hidden">
+                  <AnimatePresence initial={false}>
+                    {expanded && (
+                      <motion.span
+                        key={item.href}
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -6 }}
+                        transition={reduceMotion ? { duration: 0 } : { duration: 0.16, delay: 0.04 }}
+                        className="block truncate pl-0.5 pr-4 text-[13.5px] font-medium"
+                      >
+                        {item.label}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </span>
+              </MotionLink>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Desktop Top Header — Clean 2-Side Bar */}
       <header className="hidden md:block sticky top-0 z-30 bg-[var(--bg-canvas)]/85 backdrop-blur-md border-b border-[var(--border-hairline)]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] gap-3">
+        <div className="rupiya-shell-container px-4 sm:px-6 md:pl-24 md:pr-8 h-16 flex items-center justify-between gap-3">
           {/* Brand Left */}
           <div className="flex items-center">
             <Link
@@ -391,49 +580,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
             </Link>
           </div>
 
-          {/* Center Floating Matte-Pine Pill Dock */}
-          <nav
-            aria-label="Primary"
-            className="rounded-full bg-[var(--dock-bg)] border border-[var(--dock-border)] p-1 backdrop-blur-xl flex items-center gap-0.5 shadow-sm"
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = isRouteActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative px-2.5 lg:px-3.5 py-1.5 rounded-full text-[13px] transition-colors flex items-center gap-1.5 whitespace-nowrap ${
-                    active
-                      ? "text-[var(--dock-ink)] font-medium"
-                      : "text-[var(--dock-muted)] hover:text-[var(--dock-ink)]"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="desktop-nav-pill"
-                      transition={SPRING_PILL}
-                      className="absolute inset-0 rounded-full bg-[var(--dock-pill)]"
-                    />
-                  )}
-                  <span className="relative z-10 flex items-center gap-1.5">
-                    <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-                    <span>{item.label}</span>
-                    {item.hasDot && (
-                      <span
-                        className="h-1.5 w-1.5 rounded-full bg-[#E88270] shrink-0"
-                        title={`${openLeaksCount} open`}
-                        aria-label={`${openLeaksCount} open leaks`}
-                      />
-                    )}
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right Utilities: Rescued Pill + Language Select + Auto-Sync + ThemeToggle */}
+          {/* Right Utilities: Rescued Pill + Language Select + Auto-Sync + Settings + ThemeToggle */}
           <div className="flex items-center justify-end gap-2">
             <div
               className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--safe-bg)] border border-[var(--safe-border)] text-[var(--safe)] text-[12px] font-semibold tabular-nums whitespace-nowrap"
@@ -493,6 +640,16 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
               />
             </motion.button>
 
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open Settings"
+              title="Settings"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer shrink-0"
+            >
+              <Settings className="h-4 w-4" strokeWidth={1.75} />
+            </motion.button>
             <ThemeToggle />
           </div>
         </div>
@@ -500,7 +657,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
 
       {/* Mobile Compact Frosted Top Header */}
       <header className="md:hidden sticky top-0 z-30 bg-[var(--bg-canvas)]/88 backdrop-blur-md border-b border-[var(--border-hairline)]">
-        <div className="px-4 h-14 flex items-center justify-between gap-2">
+        <div className="px-3.5 sm:px-4 h-14 flex items-center justify-between gap-2">
           <Link
             href="/"
             className="inline-flex items-center gap-2 shrink-0"
@@ -515,14 +672,14 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
           <div className="flex items-center gap-1.5 shrink-0">
             <div className="relative inline-flex items-center">
               <Languages
-                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--ink-secondary)]"
+                className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-[var(--ink-secondary)]"
                 strokeWidth={1.7}
               />
               <select
                 aria-label="Select language"
                 value={language}
                 onChange={handleLanguageChange}
-                className="h-9 pl-7 pr-6 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[12px] font-medium text-[var(--ink-primary)] appearance-none cursor-pointer focus:outline-none focus:border-[var(--border-strong)] max-w-[110px]"
+                className="h-9 pl-6.5 pr-5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[12px] font-medium text-[var(--ink-primary)] appearance-none cursor-pointer focus:outline-none focus:border-[var(--border-strong)] max-w-[92px]"
               >
                 {SUPPORTED_LANGUAGES.map((lang) => (
                   <option
@@ -535,7 +692,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-2 h-3 w-3 text-[var(--ink-muted)]"
+                className="pointer-events-none absolute right-1.5 h-3 w-3 text-[var(--ink-muted)]"
                 strokeWidth={1.7}
               />
             </div>
@@ -561,13 +718,23 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
               />
             </motion.button>
 
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Open Settings"
+              title="Settings"
+              className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer shrink-0"
+            >
+              <Settings className="h-4 w-4" strokeWidth={1.75} />
+            </motion.button>
             <ThemeToggle />
           </div>
         </div>
       </header>
 
       {/* Main Centered Content Area */}
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-28 md:pb-12">
+      <main className="rupiya-shell-container px-4 sm:px-6 md:pl-24 md:pr-8 pt-5 pb-28 md:pb-12">
         <motion.div
           key={pathname}
           initial={{ opacity: 0, y: 8 }}
@@ -651,19 +818,21 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       onClick={handleCopyWebhook}
-                      className="h-9 px-3 rounded-[10px] bg-[var(--btn-primary-bg)] hover:bg-[var(--btn-primary-hover)] text-[var(--btn-primary-ink)] text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                      className="btn-lift btn-lift-primary h-9 px-3 rounded-[10px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[12px] font-semibold inline-flex items-center shrink-0 cursor-pointer"
                     >
-                      {copiedWebhook ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" strokeWidth={2} />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5" strokeWidth={1.7} />
-                          <span>Copy</span>
-                        </>
-                      )}
+                      <LiftText>
+                        {copiedWebhook ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" strokeWidth={1.7} />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </LiftText>
                     </motion.button>
                   </div>
                   <p className="text-[11.5px] leading-snug text-[var(--ink-muted)]">
@@ -691,9 +860,9 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                           whileTap={{ scale: 0.985 }}
                           disabled={simulatingId !== null}
                           onClick={() => void handleSimulateTrigger(trigger)}
-                          className="w-full rounded-[12px] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-well)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] disabled:opacity-60 px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer"
+                          className="btn-lift btn-lift-surface w-full rounded-[12px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] disabled:opacity-60 px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left text-[var(--ink-primary)] cursor-pointer"
                         >
-                          <span className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                          <span className="text-[13px] font-semibold truncate">
                             {trigger.label}
                           </span>
                           <span className="inline-flex items-center gap-1.5 shrink-0">
@@ -726,55 +895,6 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
         )}
       </AnimatePresence>
 
-      {/* Mobile Quick-Action Backdrop & Popover */}
-      <AnimatePresence>
-        {quickMenuOpen && (
-          <>
-            <motion.div
-              key="quick-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.16 }}
-              onClick={() => setQuickMenuOpen(false)}
-              aria-hidden="true"
-              className="md:hidden fixed inset-0 z-[35] bg-black/20 backdrop-blur-[1px]"
-            />
-
-            <motion.div
-              key="quick-menu"
-              role="menu"
-              aria-label="Quick actions"
-              initial={{ opacity: 0, y: 14, scale: 0.92 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.94 }}
-              transition={{ type: "spring", stiffness: 460, damping: 30 }}
-              className="md:hidden fixed bottom-[76px] left-1/2 -translate-x-1/2 z-40 rounded-2xl bg-[var(--dock-bg)] border border-[var(--dock-border)] backdrop-blur-xl shadow-[0_14px_36px_rgba(17,26,21,0.38)] p-1.5 flex items-center gap-1"
-            >
-              {quickActions.map((action) => {
-                const Icon = action.icon;
-                return (
-                  <motion.div key={action.href} whileTap={{ scale: 0.94 }}>
-                    <Link
-                      href={action.href}
-                      role="menuitem"
-                      onClick={() => setQuickMenuOpen(false)}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-medium text-[var(--dock-ink)] hover:bg-[var(--dock-pill)]/75 transition-colors whitespace-nowrap"
-                    >
-                      <Icon
-                        className="h-3.5 w-3.5 text-[#A3B18A] shrink-0"
-                        strokeWidth={1.8}
-                      />
-                      <span>{action.label}</span>
-                    </Link>
-                  </motion.div>
-                );
-              })}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
       {/* Mobile Floating Morphing Pill Bottom Dock */}
       <nav
         aria-label="Mobile Navigation"
@@ -788,15 +908,14 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
               <motion.div
                 key={item.href}
                 layout
-                whileTap={{ scale: 0.92 }}
-                transition={SPRING_PILL}
+                whileTap={reduceMotion ? undefined : { scale: 0.92 }}
+                transition={mobileTransition}
                 className="relative"
               >
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   aria-label={item.mobileLabel}
-                  onClick={() => setQuickMenuOpen(false)}
                   className={`relative flex items-center justify-center rounded-full transition-colors ${
                     active
                       ? "h-10 px-3.5 gap-1.5 text-[var(--dock-ink)]"
@@ -806,7 +925,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                   {active && (
                     <motion.span
                       layoutId="mobile-nav-pill"
-                      transition={SPRING_PILL}
+                      transition={mobileTransition}
                       className="absolute inset-0 rounded-full bg-[var(--dock-pill)]"
                     />
                   )}
@@ -828,7 +947,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                           initial={{ opacity: 0, width: 0 }}
                           animate={{ opacity: 1, width: "auto" }}
                           exit={{ opacity: 0, width: 0 }}
-                          transition={{ duration: 0.16 }}
+                          transition={{ duration: reduceMotion ? 0 : 0.16 }}
                           className="text-[12.5px] font-semibold leading-none whitespace-nowrap overflow-hidden"
                         >
                           {item.mobileLabel}
@@ -840,31 +959,14 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
               </motion.div>
             );
           })}
-
-          <span
-            aria-hidden="true"
-            className="h-5 w-px bg-[var(--dock-border)] mx-0.5 shrink-0"
-          />
-
-          {/* Quick-Action + Spring Button */}
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.9 }}
-            onClick={() => setQuickMenuOpen((prev) => !prev)}
-            aria-expanded={quickMenuOpen}
-            aria-label={quickMenuOpen ? "Close quick actions" : "Quick actions"}
-            className="h-10 w-10 rounded-full bg-[#A3B18A] text-[#16221B] inline-flex items-center justify-center shrink-0 shadow-xs cursor-pointer"
-          >
-            <motion.span
-              animate={{ rotate: quickMenuOpen ? 45 : 0 }}
-              transition={{ type: "spring", stiffness: 420, damping: 24 }}
-              className="inline-flex items-center justify-center"
-            >
-              <Plus className="h-[18px] w-[18px]" strokeWidth={2.2} />
-            </motion.span>
-          </motion.button>
         </div>
       </nav>
+
+      {/* Global Settings Modal (85% Viewport Blurred Overlay) */}
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
 
       {/* Global Recovery Drawer */}
       <RecoveryDrawer />
