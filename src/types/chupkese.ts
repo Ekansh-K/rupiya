@@ -55,9 +55,9 @@ export type LeakCategory =
 export type LeakStatus = "open" | "disputed" | "recovered" | "dismissed";
 
 export interface PrismLeakScores {
-  isLeakProb: number; // 0-1
-  overchargeOrTrapProb: number; // 0-1
-  recoverabilityProb: number; // 0-1
+  isLeakProb?: number; // 0-1
+  overchargeOrTrapProb?: number; // 0-1
+  recoverabilityProb?: number; // 0-1
   severityLabel: "low" | "medium" | "high" | "critical";
   severityScore: number; // 0-4
   latencyMs?: number;
@@ -73,6 +73,7 @@ export interface MoneyLeak {
   annualizedDrainInr: number;
   detectedDate: string;
   sourceDoc: string;
+  evidenceMatched?: boolean;
   transactionRef?: string;
   summary: string;
   evidenceSnippet: string;
@@ -96,6 +97,7 @@ export interface WarrantyItem {
   merchant: string;
   purchaseDate: string;
   amountInr: number;
+  returnEvidence?: string;
   returnDeadline: string;
   warrantyUntil: string;
   daysLeftReturn: number;
@@ -175,7 +177,7 @@ export interface RecoveryKit {
   productsUsed: SarvamProductTag[];
 }
 
-export type FirewallPersonaId = "indian_papa" | "ruthless_ca" | "elder_sister";
+export type FirewallPersonaId = "indian_papa" | "ruthless_ca" | "elder_sister" | "best_friend" | "coach";
 
 export type FirewallDiscussionStyle =
   | "firm_disapproval"
@@ -248,6 +250,7 @@ export interface UserFinancialProfile {
   savingsGoalCurrentInr: number;
   discussionStyle?: FirewallDiscussionStyle;
   rebuttalStyle?: FirewallRebuttalStyle;
+  familyMembers?: string[];
   preferredPersona?: FirewallPersonaId;
   personaManuallyOverridden?: boolean;
 }

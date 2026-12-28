@@ -21,8 +21,8 @@ export type UiStringKey =
 
 export const UI_STRINGS: Record<IndianLanguageCode, Record<UiStringKey, string>> = {
   "en-IN": {
-    navOverview: "Overview",
-    navXray: "X-Ray",
+    navOverview: "Dashboard",
+    navXray: "Expense Scanner",
     navFirewall: "Firewall",
     navFamily: "Family",
     kpiMonthlyLeaks: "Monthly Leaks",

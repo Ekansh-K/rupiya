@@ -1,17 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   Clock,
   LayoutGrid,
-  MessageSquareText,
   ScanLine,
   ShieldAlert,
-  SlidersHorizontal,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { RupiyaLogo } from "@/components/RupiyaLogo";
@@ -24,7 +21,6 @@ import {
   formatINR,
   getPersonaConfig,
   REBUTTAL_STYLE_OPTIONS,
-  resolveFirewallPersonaFromPreferences,
 } from "@/lib/finance";
 import { useChupkeSe } from "@/lib/store";
 import {
@@ -78,7 +74,7 @@ const ACTION_CARDS: ActionDestination[] = [
   {
     id: "dashboard",
     title: "Open dashboard",
-    subtitle: "Explore empty Overview",
+    subtitle: "Review purchases and returns",
     href: null,
     icon: LayoutGrid,
     accent: "neutral",
@@ -96,8 +92,7 @@ function getActionBadgeClasses(accent: ActionDestination["accent"]): string {
   }
 }
 
-export function OnboardingFlow() {
-  const router = useRouter();
+export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) => void }) {
   const reduceMotion = useReducedMotion();
   const { language, setLanguage, profile, completeOnboarding } = useChupkeSe();
 
@@ -127,20 +122,11 @@ export function OnboardingFlow() {
         ? profile.preferredPersona
         : null
     );
-  const [showVoiceOverride, setShowVoiceOverride] = useState(false);
-
-  const autoMatchedPersona = resolveFirewallPersonaFromPreferences(
-    discussionStyle,
-    rebuttalStyle
-  );
-  const effectivePersona = manualPersonaOverride ?? autoMatchedPersona;
+  const effectivePersona = manualPersonaOverride ?? "indian_papa";
   const matchedPersonaConfig = getPersonaConfig(effectivePersona);
   const activeDiscussionOption =
     DISCUSSION_STYLE_OPTIONS.find((opt) => opt.id === discussionStyle) ??
     DISCUSSION_STYLE_OPTIONS[0];
-  const activeRebuttalOption =
-    REBUTTAL_STYLE_OPTIONS.find((opt) => opt.id === rebuttalStyle) ??
-    REBUTTAL_STYLE_OPTIONS[0];
 
   const parsedCustomIncome = customIncomeInput.trim()
     ? Number(customIncomeInput.replace(/[^\d]/g, ""))
@@ -180,7 +166,6 @@ export function OnboardingFlow() {
 
   const handleSelectDiscussionStyle = (nextStyle: FirewallDiscussionStyle) => {
     setDiscussionStyle(nextStyle);
-    setManualPersonaOverride(null);
   };
 
   const handleFinishAction = (href: string | null) => {
@@ -192,9 +177,7 @@ export function OnboardingFlow() {
       preferredPersona: effectivePersona,
       personaManuallyOverridden: Boolean(manualPersonaOverride),
     });
-    if (href) {
-      router.push(href);
-    }
+    onFinish(href);
   };
 
   const slideOffset = reduceMotion ? 0 : 22;
@@ -303,12 +286,8 @@ export function OnboardingFlow() {
               }
             >
               <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)] leading-[1.15]">
-                Keep more of what you earn.
+                Pick your language
               </h1>
-              <p className="mt-2.5 text-[14.5px] sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                Pick your language. Rupiya reads bills and calls out hidden fees
-                in it.
-              </p>
 
               <div
                 role="radiogroup"
@@ -373,12 +352,8 @@ export function OnboardingFlow() {
               }
             >
               <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)] leading-[1.15]">
-                Set your baseline.
+                Set your baseline
               </h1>
-              <p className="mt-2.5 text-[14.5px] sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                Used locally to turn every price into work hours and 10-year SIP
-                impact.
-              </p>
 
               <div className="mt-6 space-y-5">
                 {/* Monthly Income */}
@@ -489,12 +464,8 @@ export function OnboardingFlow() {
               }
             >
               <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-[var(--ink-primary)] leading-[1.15]">
-                How should Rupiya push back?
+                How should Rupiya push back on impulse buys?
               </h1>
-              <p className="mt-2.5 text-[14.5px] sm:text-[15px] leading-relaxed text-[var(--ink-secondary)]">
-                Tell us how you like to debate impulse buys. We&apos;ll
-                auto-assign the right Firewall voice and rebuttal style.
-              </p>
 
               <div className="mt-5 space-y-5">
                 {/* Q1: Discussion Style */}
@@ -592,79 +563,16 @@ export function OnboardingFlow() {
                   </div>
                 </div>
 
-                {/* Auto-Assigned Voice Match Card with Subtle Side Override */}
-                <div className="rounded-[14px] bg-[var(--safe-bg)] border border-[var(--safe-border)] p-3.5 space-y-2.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span className="mt-0.5 inline-flex h-7 w-7 rounded-full bg-[var(--safe)]/12 text-[var(--safe)] items-center justify-center shrink-0">
-                        <MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.9} />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-primary)]">
-                          <span>
-                            {manualPersonaOverride
-                              ? "Selected voice:"
-                              : "Auto-assigned voice:"}{" "}
-                            {matchedPersonaConfig.name}
-                          </span>
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-surface)]/80 border border-[var(--safe-border)] text-[var(--safe)]">
-                            {activeRebuttalOption.shortLabel}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[12px] text-[var(--ink-secondary)]">
-                          &ldquo;{matchedPersonaConfig.sampleQuote}&rdquo;
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowVoiceOverride((prev) => !prev)}
-                      className="h-7 px-2.5 rounded-full border border-[var(--safe-border)] bg-[var(--bg-surface)]/75 hover:bg-[var(--bg-surface)] text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
-                    >
-                      <SlidersHorizontal className="h-3 w-3" strokeWidth={1.9} />
-                      <span>{showVoiceOverride ? "Done" : "Change"}</span>
-                    </button>
-                  </div>
-
-                  <AnimatePresence initial={false}>
-                    {showVoiceOverride && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.18 }}
-                        className="overflow-hidden"
-                      >
-                        <div className="pt-2 border-t border-[var(--safe-border)]/70 flex flex-wrap items-center gap-1.5">
-                          {FIREWALL_PERSONAS.map((persona) => {
-                            const selected = effectivePersona === persona.id;
-                            return (
-                              <button
-                                key={persona.id}
-                                type="button"
-                                onClick={() =>
-                                  setManualPersonaOverride(
-                                    persona.id === autoMatchedPersona
-                                      ? null
-                                      : persona.id
-                                  )
-                                }
-                                className={`h-8 px-3 rounded-full border text-[12px] font-medium transition-colors cursor-pointer ${
-                                  selected
-                                    ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                                    : "bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-hairline)] hover:text-[var(--ink-primary)]"
-                                }`}
-                              >
-                                {persona.name}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
+                <fieldset className="space-y-2">
+                  <legend className="mb-2 text-sm font-semibold">Who should talk you through a purchase?</legend>
+                  {FIREWALL_PERSONAS.map(persona => (
+                    <label key={persona.id} className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] p-3 text-sm has-checked:bg-[var(--bg-well)]">
+                      <input type="radio" name="persona" checked={manualPersonaOverride === persona.id}
+                        onChange={() => setManualPersonaOverride(persona.id)} />
+                      <span><strong>{persona.name}</strong> · {persona.role}</span>
+                    </label>
+                  ))}
+                </fieldset>
               </div>
             </motion.section>
           )}
@@ -770,8 +678,9 @@ export function OnboardingFlow() {
             <motion.button
               type="button"
               whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+              disabled={step === 3 && !manualPersonaOverride}
               onClick={() => goToStep((step + 1) as OnboardingStep)}
-              className={`btn-lift btn-lift-primary min-h-[48px] px-6 rounded-[12px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[14.5px] font-semibold inline-flex items-center justify-center cursor-pointer ${
+              className={`disabled:opacity-40 btn-lift btn-lift-primary min-h-[48px] px-6 rounded-[12px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[14.5px] font-semibold inline-flex items-center justify-center cursor-pointer ${
                 step === 1
                   ? "w-full sm:w-auto sm:min-w-[172px]"
                   : "flex-1 sm:flex-none sm:min-w-[172px]"

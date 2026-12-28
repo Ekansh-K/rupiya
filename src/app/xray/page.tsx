@@ -1,5 +1,7 @@
 "use client";
 
+import { reviewScan } from "@/lib/scan-evidence";
+import { LeakDetails, ReturnDetails } from "@/components/ScanDetails";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
@@ -8,7 +10,6 @@ import {
   ArrowRight,
   Check,
   FileCheck2,
-  Image as ImageIcon,
   Loader2,
   Maximize2,
   RefreshCw,
@@ -19,7 +20,6 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { LiftText } from "@/components/LiftText";
-import { DEMO_XRAY_PACKS, type DemoXRayPack } from "@/lib/demo-packs";
 import {
   formatINR,
   formatINRCompact,
@@ -41,43 +41,8 @@ interface LastRequestPayload {
   rawText?: string;
   sourceLabel?: string;
   docTypeHint?: XRayScanResult["docType"];
-  packId?: string;
 }
 
-interface VisualSamplePack {
-  id: string;
-  label: string;
-  imagePath: string;
-  fileName: string;
-  sourceLabel: string;
-  docTypeHint: XRayScanResult["docType"];
-}
-
-const VISUAL_PHOTO_SAMPLES: VisualSamplePack[] = [
-  {
-    id: "swiggy-photo-sample",
-    label: "Swiggy Photo",
-    imagePath: "/samples/swiggy-checkout-sample.png",
-    fileName: "swiggy-checkout-sample.png",
-    sourceLabel: "Swiggy Checkout Photo",
-    docTypeHint: "quick_commerce",
-  },
-  {
-    id: "clinic-photo-sample",
-    label: "Clinic Photo",
-    imagePath: "/samples/clinic-bill-sample.png",
-    fileName: "clinic-bill-sample.png",
-    sourceLabel: "Apex Clinic Bill Photo",
-    docTypeHint: "hospital_bill",
-  },
-];
-
-const SAMPLE_SHORT_LABELS: Record<string, string> = {
-  "hdfc-upi-statement": "HDFC Statement",
-  "zepto-swiggy-checkout": "Swiggy Bill",
-  "hospital-restaurant-bill": "Clinic Bill",
-  "upi-sms-alerts": "UPI SMS",
-};
 
 const SPRING_PILL = { type: "spring" as const, stiffness: 460, damping: 34 };
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -125,7 +90,6 @@ export default function XRayPage() {
 
   const [rawText, setRawText] = useState("");
   const [sourceLabel, setSourceLabel] = useState("");
-  const [activeDemoId, setActiveDemoId] = useState<string | null>(null);
 
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -141,10 +105,10 @@ export default function XRayPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const resultsSectionRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-  const sampleFetchAbortRef = useRef<AbortController | null>(null);
   const previewUrlRef = useRef<string | null>(null);
 
-  const activeResult = localResult ?? lastScanResult;
+  const scan = localResult ?? lastScanResult;
+  const activeResult = useMemo(() => scan ? reviewScan(scan) : null, [scan]);
 
   const excludedFeeIndices = useMemo(() => {
     if (
@@ -154,7 +118,7 @@ export default function XRayPage() {
       return [];
     }
     return excludedFeesState.indices;
-  }, [activeResult?.scanId, excludedFeesState]);
+  }, [activeResult, excludedFeesState]);
 
   const toggleFeeIndex = useCallback(
     (idx: number) => {
@@ -215,7 +179,6 @@ export default function XRayPage() {
 
   useEffect(() => {
     return () => {
-      sampleFetchAbortRef.current?.abort();
       abortControllerRef.current?.abort();
       if (previewUrlRef.current?.startsWith("blob:")) {
         URL.revokeObjectURL(previewUrlRef.current);
@@ -236,8 +199,6 @@ export default function XRayPage() {
 
   const executeScan = useCallback(
     async (payload: LastRequestPayload) => {
-      sampleFetchAbortRef.current?.abort();
-      sampleFetchAbortRef.current = null;
       abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
@@ -325,87 +286,10 @@ export default function XRayPage() {
     [language, addScanResult]
   );
 
-  const handleRunDemoPack = (pack: DemoXRayPack) => {
-    clearPreview();
-    setSelectedFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-    setActiveDemoId(pack.id);
-    setActiveTab("paste");
-    setRawText(pack.rawText);
-    setSourceLabel(pack.sourceLabel);
-
-    void executeScan({
-      mode: "text",
-      rawText: pack.rawText,
-      sourceLabel: pack.sourceLabel,
-      docTypeHint: pack.docTypeHint,
-      packId: pack.id,
-    });
-  };
-
-  const handleRunVisualSample = async (sample: VisualSamplePack) => {
-    if (isScanning) return;
-    sampleFetchAbortRef.current?.abort();
-    const fetchController = new AbortController();
-    sampleFetchAbortRef.current = fetchController;
-
-    setActiveDemoId(sample.id);
-    setActiveTab("upload");
-    setSourceLabel(sample.sourceLabel);
-    setScanError(null);
-    setIsScanning(true);
-
-    try {
-      const response = await fetch(sample.imagePath, {
-        signal: fetchController.signal,
-      });
-      if (!response.ok) {
-        throw new Error(`Could not load ${sample.label}.`);
-      }
-      const blob = await response.blob();
-      if (fetchController.signal.aborted) {
-        return;
-      }
-
-      const file = new File([blob], sample.fileName, { type: "image/png" });
-      if (sampleFetchAbortRef.current === fetchController) {
-        sampleFetchAbortRef.current = null;
-      }
-
-      setSelectedFile(file);
-      setPreviewFromFile(file, sample.sourceLabel);
-
-      await executeScan({
-        mode: "file",
-        file,
-        sourceLabel: sample.sourceLabel,
-        docTypeHint: sample.docTypeHint,
-        packId: sample.id,
-      });
-    } catch (err) {
-      if (
-        (err instanceof DOMException && err.name === "AbortError") ||
-        fetchController.signal.aborted
-      ) {
-        return;
-      }
-      if (sampleFetchAbortRef.current === fetchController) {
-        sampleFetchAbortRef.current = null;
-        setIsScanning(false);
-      }
-      setScanError(
-        err instanceof Error ? err.message : "Could not load sample photo."
-      );
-    }
-  };
-
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
     setSelectedFile(file);
     setSourceLabel(file.name);
-    setActiveDemoId(null);
     setScanError(null);
     setPreviewFromFile(file, file.name);
   };
@@ -436,7 +320,6 @@ export default function XRayPage() {
       mode: "text",
       rawText: trimmed,
       sourceLabel: sourceLabel.trim() || "Pasted Document",
-      packId: activeDemoId ?? undefined,
     });
   };
 
@@ -451,9 +334,9 @@ export default function XRayPage() {
   ];
 
   return (
-    <AppShell title="X-Ray" rightAction={null}>
+    <AppShell title="Expense Scanner" rightAction={null}>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Upload / Paste Scanner FIRST + Try a sample below */}
+        {/* Left Column: Upload / Paste Scanner */}
         <div className="lg:col-span-5 space-y-5">
           {/* 1. Upload / Paste Scanner Card */}
           <section className="editorial-card p-4 sm:p-5 space-y-4">
@@ -612,7 +495,6 @@ export default function XRayPage() {
                   value={rawText}
                   onChange={(e) => {
                     setRawText(e.target.value);
-                    if (activeDemoId) setActiveDemoId(null);
                   }}
                   rows={5}
                   placeholder="Paste bank statement lines, bill breakdown, or UPI SMS..."
@@ -626,7 +508,6 @@ export default function XRayPage() {
                       onClick={() => {
                         setRawText("");
                         setSourceLabel("");
-                        setActiveDemoId(null);
                       }}
                       className="text-[12.5px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
@@ -715,76 +596,6 @@ export default function XRayPage() {
             )}
           </AnimatePresence>
 
-          {/* 2. Try a sample Card */}
-          <section
-            aria-label="Sample documents"
-            className="editorial-card p-4 sm:p-5 space-y-3"
-          >
-            <div className="text-[11px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
-              Try a sample
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {DEMO_XRAY_PACKS.map((pack) => {
-                const isActive = activeDemoId === pack.id;
-                const isRunning = isScanning && isActive;
-                return (
-                  <motion.button
-                    key={pack.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    whileTap={{ scale: 0.96 }}
-                    disabled={isScanning}
-                    onClick={() => handleRunDemoPack(pack)}
-                    className={`min-h-[36px] px-3.5 rounded-full text-[12.5px] font-medium border inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 ${
-                      isActive
-                        ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                        : "btn-lift btn-lift-surface bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)]"
-                    }`}
-                  >
-                    {isRunning && (
-                      <Loader2
-                        className="h-3.5 w-3.5 animate-spin"
-                        strokeWidth={2}
-                      />
-                    )}
-                    <span>{SAMPLE_SHORT_LABELS[pack.id] ?? pack.title}</span>
-                  </motion.button>
-                );
-              })}
-              {VISUAL_PHOTO_SAMPLES.map((sample) => {
-                const isActive = activeDemoId === sample.id;
-                const isRunning = isScanning && isActive;
-                return (
-                  <motion.button
-                    key={sample.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    whileTap={{ scale: 0.96 }}
-                    disabled={isScanning}
-                    onClick={() => void handleRunVisualSample(sample)}
-                    className={`min-h-[36px] px-3.5 rounded-full text-[12.5px] font-medium border inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 ${
-                      isActive
-                        ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                        : "btn-lift btn-lift-surface bg-[var(--bg-surface-elevated)] text-[var(--ink-primary)] border-[var(--border-hairline)]"
-                    }`}
-                  >
-                    {isRunning ? (
-                      <Loader2
-                        className="h-3.5 w-3.5 animate-spin"
-                        strokeWidth={2}
-                      />
-                    ) : (
-                      <ImageIcon
-                        className="h-3.5 w-3.5 opacity-80"
-                        strokeWidth={1.7}
-                      />
-                    )}
-                    <span>{sample.label}</span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </section>
         </div>
 
         {/* Right Column: Scan Results or Serene Minimal Empty Prompt */}
@@ -829,7 +640,7 @@ export default function XRayPage() {
 
                     <div className="p-3.5 sm:p-5 min-w-0">
                       <div className="text-[11px] font-medium text-[var(--ink-muted)] truncate">
-                        10-Yr SIP
+                        10-Yr estimate
                       </div>
                       <div className="mt-1.5 tabular-nums text-[18px] sm:text-[24px] font-semibold tracking-[-0.02em] leading-none text-[var(--warn)] truncate">
                         {formatINRCompact(activeResult.tenYearSipLostInr)}
@@ -837,6 +648,10 @@ export default function XRayPage() {
                     </div>
                   </div>
 
+                  <details className="px-4 pb-3 text-xs text-[var(--ink-secondary)]">
+                    <summary className="cursor-pointer">How the estimate works</summary>
+                    <p className="mt-2">The estimate assumes you invest each monthly charge at the start of each month for 120 months, earning 1% a month. One-time charges grow once a year at 12% for 10 years. Actual returns vary.</p>
+                  </details>
                   <div className="px-4 sm:px-5 py-2 border-t border-[var(--border-hairline)] bg-[var(--bg-well)]/60 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-muted)]">
                     <span className="truncate">{activeResult.sourceLabel}</span>
                     <div className="flex items-center gap-2 shrink-0">
@@ -1113,15 +928,12 @@ export default function XRayPage() {
                         const statusClass = getStatusPillClasses(
                           liveLeak.status
                         );
-                        const confidencePct = Math.round(
-                          liveLeak.prism.isLeakProb * 100
-                        );
                         const isRecovered = liveLeak.status === "recovered";
 
                         return (
                           <li
                             key={liveLeak.id}
-                            className="px-4 sm:px-5 py-3.5 space-y-1.5"
+                            className="relative px-4 sm:px-5 py-3.5 space-y-1.5"
                           >
                             {/* Line 1: Merchant + Category Pill + Amount */}
                             <div className="flex items-center justify-between gap-2">
@@ -1162,14 +974,12 @@ export default function XRayPage() {
                                 {liveLeak.summary}
                               </p>
                               <div className="flex items-center gap-2.5 shrink-0">
-                                <span className="text-[11.5px] tabular-nums font-medium text-[var(--prism)]">
-                                  {confidencePct}%
-                                </span>
+                              <LeakDetails leak={liveLeak} />
                                 <motion.button
                                   type="button"
                                   whileTap={{ scale: 0.96 }}
                                   onClick={() => openRecoveryDrawer(liveLeak)}
-                                  className="btn-lift btn-lift-primary min-h-[32px] px-3 rounded-[8px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[12px] font-medium inline-flex items-center cursor-pointer"
+                                  className="relative z-10 btn-lift btn-lift-primary min-h-[32px] px-3 rounded-[8px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] text-[12px] font-medium inline-flex items-center cursor-pointer"
                                 >
                                   <LiftText>
                                     <span>Recover</span>
@@ -1195,27 +1005,7 @@ export default function XRayPage() {
                       Returns
                     </h2>
                     <ul className="editorial-card divide-y divide-[var(--border-hairline)]">
-                      {activeResult.warranties.map((item) => (
-                        <li
-                          key={item.id}
-                          className="px-4 sm:px-5 py-3 flex items-center justify-between gap-3"
-                        >
-                          <span className="text-[13.5px] font-medium text-[var(--ink-primary)] truncate">
-                            {item.productName}
-                          </span>
-                          <span
-                            className={`text-[12px] tabular-nums font-medium px-2 py-0.5 rounded-[6px] border shrink-0 ${
-                              item.daysLeftReturn > 0
-                                ? "bg-[var(--warn-bg)] text-[var(--warn)] border-[var(--warn-border)]"
-                                : "bg-[var(--safe-bg)] text-[var(--safe)] border-[var(--safe-border)]"
-                            }`}
-                          >
-                            {item.daysLeftReturn > 0
-                              ? `${item.daysLeftReturn}d left`
-                              : item.warrantyUntil}
-                          </span>
-                        </li>
-                      ))}
+                      {activeResult.warranties.map(item => <ReturnDetails key={item.id} item={item} />)}
                     </ul>
                   </section>
                 )}
@@ -1233,7 +1023,7 @@ export default function XRayPage() {
                   <ScanLine className="h-5 w-5" strokeWidth={1.7} />
                 </div>
                 <p className="text-[14px] font-medium text-[var(--ink-secondary)] max-w-xs leading-relaxed">
-                  Upload a bill or pick a sample to inspect charges
+                  Upload a bill to inspect charges
                 </p>
               </motion.section>
             )}

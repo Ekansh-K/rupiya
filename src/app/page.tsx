@@ -1,5 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { AppTour } from "@/components/AppTour";
+import { LeakDetails, ReturnDetails } from "@/components/ScanDetails";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -58,56 +61,6 @@ function getPaymentRailBadgeClasses(
   }
 }
 
-function resolveLeakForTransaction(
-  txn: ActivityTransaction,
-  leaks: MoneyLeak[]
-): MoneyLeak {
-  if (txn.leakId) {
-    const exact = leaks.find((l) => l.id === txn.leakId);
-    if (exact) return exact;
-  }
-
-  const firstWord = txn.merchant.trim().toLowerCase().split(/\s+/)[0];
-  if (firstWord) {
-    const byMerchant = leaks.find((l) =>
-      l.merchant.toLowerCase().includes(firstWord)
-    );
-    if (byMerchant) return byMerchant;
-  }
-
-  const byAmount = leaks.find((l) => l.amountInr === txn.amountInr);
-  if (byAmount) return byAmount;
-
-  return {
-    id: txn.leakId || `leak_${txn.id}`,
-    title: txn.note || `${txn.merchant} flagged charge`,
-    merchant: txn.merchant,
-    category:
-      txn.paymentRail === "UPI AutoPay"
-        ? "upi_autopay_trap"
-        : txn.paymentRail === "Card"
-          ? "credit_card_fee"
-          : "dark_pattern_fee",
-    amountInr: txn.amountInr,
-    isRecurringMonthly: txn.paymentRail === "UPI AutoPay",
-    annualizedDrainInr:
-      txn.paymentRail === "UPI AutoPay" ? txn.amountInr * 12 : txn.amountInr,
-    detectedDate: txn.date,
-    sourceDoc: txn.source,
-    summary: txn.note || `Flagged ${txn.paymentRail} charge at ${txn.merchant}.`,
-    evidenceSnippet: `${txn.date} · ${txn.paymentRail} · ${formatINR(txn.amountInr)}`,
-    indianRuleHint:
-      "RBI Consumer Protection & NPCI UPI dispute guidelines apply.",
-    prism: {
-      isLeakProb: 0.88,
-      overchargeOrTrapProb: 0.84,
-      recoverabilityProb: 0.8,
-      severityLabel: "high",
-      severityScore: 3,
-    },
-    status: "open",
-  };
-}
 
 export default function OverviewPage() {
   const {
@@ -120,12 +73,14 @@ export default function OverviewPage() {
     cooldowns,
     resolveCooldown,
     openRecoveryDrawer,
-    totalMonthlyLeaksInr,
+    totalMonthlyLeaksInr, totalOneTimeOpenInr,
     tenYearSipLostInr,
     recoveredFromLeaksInr,
     rescuedFromCooldownsInr,
   } = useChupkeSe();
 
+  const router = useRouter();
+  const [tourDestination, setTourDestination] = useState<string | null>(null);
   const isEn = language === "en-IN";
   const [mainTab, setMainTab] = useState<MainTab>("leaks");
   const [filter, setFilter] = useState<QueueFilter>("open");
@@ -164,11 +119,6 @@ export default function OverviewPage() {
   const filteredLeaks = useMemo(
     () => leaks.filter((leak) => leak.status === filter),
     [leaks, filter]
-  );
-
-  const topOpenLeak = useMemo(
-    () => leaks.find((leak) => leak.status === "open") ?? null,
-    [leaks]
   );
 
   const coolingItems = useMemo(
@@ -221,7 +171,7 @@ export default function OverviewPage() {
       },
       {
         id: "cards",
-        label: "Card Fees",
+        label: "Cards & other",
         pct: Math.round((cardFees / total) * 100),
         color: "var(--safe)",
       },
@@ -293,11 +243,18 @@ export default function OverviewPage() {
   ];
 
   if (showOnboarding) {
-    return <OnboardingFlow />;
+    return <OnboardingFlow onFinish={href => {
+      if (!onboardingDismissed && !onboardingForced) setTourDestination(href ?? "/");
+      else if (href) router.push(href);
+    }} />;
   }
 
   return (
-    <AppShell title={isEn ? "Overview" : getUiText(language, "navOverview")}>
+    <AppShell title={isEn ? "Dashboard" : getUiText(language, "navOverview")}>
+      {tourDestination && <AppTour onClose={() => {
+        setTourDestination(null);
+        if (tourDestination !== "/") router.push(tourDestination);
+      }} />}
       {/* Top Row: Dark Forest Hero Card + Split Recoveries/Skipped Card */}
       <section
         aria-label="Summary"
@@ -323,16 +280,20 @@ export default function OverviewPage() {
           </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            {topOpenLeak ? (
+            {counts.open > 0 ? (
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.98 }}
-                onClick={() => openRecoveryDrawer(topOpenLeak)}
+                onClick={() => {
+                  setMainTab("leaks");
+                  setFilter("open");
+                  document.getElementById("purchases")?.scrollIntoView({ block: "start" });
+                }}
                 className="btn-lift btn-lift-hero-solid h-9.5 px-4 rounded-[10px] bg-[var(--hero-ink)] text-[var(--hero-to)] text-[13px] font-semibold inline-flex items-center cursor-pointer max-w-full"
               >
                 <LiftText>
                   <span className="truncate">
-                    Review {topOpenLeak.merchant}
+                    Review purchases
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
                 </LiftText>
@@ -412,7 +373,7 @@ export default function OverviewPage() {
       {/* Main Content Grid */}
       <section className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Active Leaks & Activity Card */}
-        <div className="lg:col-span-8 editorial-card overflow-hidden">
+          <div id="purchases" className="scroll-mt-24 lg:col-span-8 editorial-card overflow-hidden">
           <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
             {/* Leaks | Activity Segmented Toggle */}
             <div
@@ -559,15 +520,12 @@ export default function OverviewPage() {
               <ul className="divide-y divide-[var(--border-hairline)]">
                 {filteredLeaks.map((leak) => {
                   const meta = LEAK_CATEGORY_META[leak.category];
-                  const trapPct = Math.round(
-                    (leak.prism?.overchargeOrTrapProb ?? 0.85) * 100
-                  );
                   const isRecovered = leak.status === "recovered";
 
                   return (
                     <li
                       key={leak.id}
-                      className="px-4 sm:px-5 py-3.5 hover:bg-[var(--bg-surface-elevated)]/65 transition-colors"
+                      className="relative px-4 sm:px-5 py-3.5 hover:bg-[var(--bg-surface-elevated)]/65 transition-colors"
                     >
                       {/* Top Line: Merchant + Category Pill + Amount */}
                       <div className="flex items-center justify-between gap-2">
@@ -603,15 +561,13 @@ export default function OverviewPage() {
                         </p>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="tabular-nums rounded-[6px] bg-[var(--prism-bg)] border border-[var(--prism-border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--prism)]">
-                            {trapPct}%
-                          </span>
+                          <LeakDetails leak={leak} />
 
                           <motion.button
                             type="button"
                             whileTap={{ scale: 0.98 }}
                             onClick={() => openRecoveryDrawer(leak)}
-                            className={`btn-lift h-8 px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center cursor-pointer ${
+                            className={`relative z-10 btn-lift h-8 px-3 rounded-[8px] text-[12px] font-medium inline-flex items-center cursor-pointer ${
                               isRecovered
                                 ? "btn-lift-surface bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] text-[var(--ink-secondary)]"
                                 : "btn-lift-primary bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]"
@@ -672,7 +628,7 @@ export default function OverviewPage() {
 
                     <span
                       className={`tabular-nums text-[14px] font-semibold shrink-0 ${
-                        txn.isLeak
+                        txn.isLeak && leaks.some(leak => leak.id === txn.leakId)
                           ? "text-[var(--danger)]"
                           : "text-[var(--ink-primary)]"
                       }`}
@@ -689,21 +645,17 @@ export default function OverviewPage() {
                       <span className="truncate">{txn.category}</span>
                     </div>
 
-                    {txn.isLeak && (
+                      {txn.isLeak && leaks.filter(leak => leak.id === txn.leakId).map(leak => (
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
-                        onClick={() =>
-                          openRecoveryDrawer(
-                            resolveLeakForTransaction(txn, leaks)
-                          )
-                        }
+                          key={leak.id} onClick={() => openRecoveryDrawer(leak)}
                         className="btn-lift btn-lift-danger shrink-0 inline-flex items-center gap-1 rounded-[6px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)] cursor-pointer"
                       >
                         <span>Leak</span>
                         <ArrowRight className="h-2.5 w-2.5" strokeWidth={2} />
                       </motion.button>
-                    )}
+                      ))}
                   </div>
                 </li>
               ))}
@@ -789,34 +741,7 @@ export default function OverviewPage() {
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[var(--border-hairline)]">
-                {warranties.map((warranty) => {
-                  const closed = warranty.daysLeftReturn <= 0;
-                  const urgent = !closed && warranty.daysLeftReturn <= 3;
-                  const soon = !closed && warranty.daysLeftReturn <= 7;
-                  const badgeClasses = closed
-                    ? "bg-[var(--bg-well)] text-[var(--ink-muted)] border-[var(--border-hairline)]"
-                    : urgent
-                      ? "bg-[var(--danger-bg)] text-[var(--danger)] border-[var(--danger-border)]"
-                      : soon
-                        ? "bg-[var(--warn-bg)] text-[var(--warn)] border-[var(--warn-border)]"
-                        : "bg-[var(--safe-bg)] text-[var(--safe)] border-[var(--safe-border)]";
-
-                  return (
-                    <li
-                      key={warranty.id}
-                      className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2.5"
-                    >
-                      <span className="text-[13px] font-medium text-[var(--ink-primary)] truncate">
-                        {warranty.productName}
-                      </span>
-                      <span
-                        className={`shrink-0 rounded-[6px] border px-2 py-0.5 tabular-nums text-[11px] font-medium ${badgeClasses}`}
-                      >
-                        {closed ? "Warranty" : `${warranty.daysLeftReturn}d left`}
-                      </span>
-                    </li>
-                  );
-                })}
+                {warranties.map(item => <ReturnDetails key={item.id} item={item} />)}
               </ul>
             )}
           </div>
@@ -829,7 +754,7 @@ export default function OverviewPage() {
               </span>
               <span className="inline-flex items-center gap-2 shrink-0">
                 <span className="tabular-nums text-[12.5px] font-semibold text-[var(--danger)]">
-                  {formatINRCompact(tenYearSipLostInr)}
+                  {formatINRCompact(totalMonthlyLeaksInr * 12 + totalOneTimeOpenInr)}
                 </span>
                 <ChevronDown
                   className="h-4 w-4 text-[var(--ink-muted)] transition-transform duration-200 group-open:rotate-180"
@@ -842,10 +767,10 @@ export default function OverviewPage() {
               <div className="flex items-baseline justify-between gap-2">
                 <div>
                   <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
-                    10-year SIP projection
+                    10-year estimate for monthly charges
                   </div>
                   <div className="text-[11.5px] text-[var(--ink-muted)]">
-                    {formatINR(totalMonthlyLeaksInr * 12)}/yr at 12% p.a.
+                    {formatINR(totalMonthlyLeaksInr)}/month at an assumed 12% p.a.
                   </div>
                 </div>
                 <span className="tabular-nums text-[16px] font-semibold text-[var(--danger)] shrink-0">
@@ -854,10 +779,11 @@ export default function OverviewPage() {
               </div>
 
               <div>
+                <p className="mb-2 text-xs text-[var(--ink-secondary)]">Annual share counts monthly charges 12 times and one-time charges once.</p>
                 <div
                   className="h-1.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-well)] gap-[2px]"
                   role="img"
-                  aria-label="Leak category mix"
+                  aria-label="Share of annual amounts"
                 >
                   {leakBreakdown.map((bucket) =>
                     bucket.pct > 0 ? (

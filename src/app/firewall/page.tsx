@@ -19,7 +19,6 @@ import {
   Pause,
   Play,
   SendHorizontal,
-  ShieldAlert,
   SlidersHorizontal,
   Square,
   X,
@@ -36,7 +35,6 @@ import {
   REBUTTAL_STYLE_OPTIONS,
   resolveFirewallPersonaFromPreferences,
 } from "@/lib/finance";
-import { DEMO_FIREWALL_PRESETS } from "@/lib/demo-packs";
 import {
   SUPPORTED_LANGUAGES,
   type FirewallEvaluation,
@@ -45,44 +43,6 @@ import {
   type IndianLanguageCode,
 } from "@/types/chupkese";
 
-interface QuickFirewallSample {
-  id: string;
-  label: string;
-  language: IndianLanguageCode;
-  persona: FirewallPersonaId;
-  text: string;
-}
-
-const QUICK_SAMPLES: QuickFirewallSample[] = [
-  {
-    id: DEMO_FIREWALL_PRESETS[0].id,
-    label: "₹7.5k Jacket",
-    language: DEMO_FIREWALL_PRESETS[0].language,
-    persona: DEMO_FIREWALL_PRESETS[0].persona,
-    text: DEMO_FIREWALL_PRESETS[0].text,
-  },
-  {
-    id: DEMO_FIREWALL_PRESETS[1].id,
-    label: "₹42k Phone EMI",
-    language: DEMO_FIREWALL_PRESETS[1].language,
-    persona: DEMO_FIREWALL_PRESETS[1].persona,
-    text: DEMO_FIREWALL_PRESETS[1].text,
-  },
-  {
-    id: DEMO_FIREWALL_PRESETS[2].id,
-    label: "₹8.5k Keyboard",
-    language: DEMO_FIREWALL_PRESETS[2].language,
-    persona: DEMO_FIREWALL_PRESETS[2].persona,
-    text: DEMO_FIREWALL_PRESETS[2].text,
-  },
-  {
-    id: "sneakers-3200",
-    label: "₹3.2k Sneakers",
-    language: "en-IN",
-    persona: "indian_papa",
-    text: "Thinking of buying ₹3,200 sneakers on a weekend flash sale even though my current pair is fine. Should I buy them?",
-  },
-];
 
 const FOLLOWUP_CHIPS = [
   "I need it for work",
@@ -446,7 +406,7 @@ export default function FirewallPage() {
             queryText: trimmed,
             persona: personaToUse,
             language: langToUse,
-            profile,
+            profile: { ...profile, familyMembers: undefined },
             monthlyLeaksInr: totalMonthlyLeaksInr,
           }),
         });
@@ -506,7 +466,7 @@ export default function FirewallPage() {
         );
         formData.append("persona", selectedPersona);
         formData.append("language", selectedLang);
-        formData.append("profile", JSON.stringify(profile));
+        formData.append("profile", JSON.stringify({ ...profile, familyMembers: undefined }));
         formData.append("monthlyLeaksInr", String(totalMonthlyLeaksInr));
 
         const response = await fetch("/api/firewall", {
@@ -603,7 +563,7 @@ export default function FirewallPage() {
             queryText: trimmed,
             persona: activeEval.persona,
             language: selectedLang,
-            profile,
+            profile: { ...profile, familyMembers: undefined },
             monthlyLeaksInr: totalMonthlyLeaksInr,
             history: historyPayload,
             itemName: activeEval.itemName,
@@ -737,19 +697,15 @@ export default function FirewallPage() {
       recordTimerRef.current = setInterval(() => {
         setRecordSeconds((prev) => prev + 1);
       }, 1000);
-    } catch {
-      setMicError("Mic permission denied. Type your purchase below.");
+    } catch (error) {
+      mediaStreamRef.current?.getTracks().forEach(track => track.stop());
+      setMicError(error instanceof DOMException && error.name === "NotAllowedError"
+        ? "Tap the mic to retry. If there’s no prompt, allow Microphone in app settings."
+        : "Couldn’t start recording. Close other apps using the mic and try again.");
       setIsRecording(false);
     }
   }, [evaluateAudioBlob, stopAllAudio, abortInFlightFollowUp]);
 
-  const handleSampleClick = (sample: QuickFirewallSample) => {
-    stopAllAudio();
-    abortInFlightFollowUp();
-    setLangOverride(sample.language);
-    setQueryText(sample.text);
-    void evaluateText(sample.text, selectedPersona, sample.language);
-  };
 
   const handleToggleEditReality = () => {
     if (!editingReality) {
@@ -1082,21 +1038,6 @@ export default function FirewallPage() {
               </motion.button>
             </form>
 
-            {/* 4 Tiny 1-Line Sample Chips */}
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_SAMPLES.map((sample) => (
-                <motion.button
-                  key={sample.id}
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  disabled={loading}
-                  onClick={() => handleSampleClick(sample)}
-                  className="btn-lift btn-lift-hero-ghost h-8 px-3 rounded-full bg-black/25 border border-[var(--hero-border)] text-[12px] text-[var(--hero-ink)]/85 cursor-pointer disabled:opacity-50"
-                >
-                  <span>{sample.label}</span>
-                </motion.button>
-              ))}
-            </div>
 
             {(micError || errorMsg) && (
               <div className="rounded-[9px] bg-[var(--danger)]/20 border border-[var(--danger)]/40 px-3 py-2 text-[12.5px] text-[var(--hero-ink)] flex items-center justify-between gap-2">
@@ -1183,11 +1124,16 @@ export default function FirewallPage() {
                   </span>
                   <span className="text-[var(--border-strong)]">·</span>
                   <span className="font-semibold text-[var(--danger)]">
-                    {formatINRCompact(activeEval.tenYearSipValueInr)} SIP
+                    {formatINRCompact(activeEval.tenYearSipValueInr)} in 10 years
                   </span>
                 </div>
 
-                {/* 2 Compact Slim Sarvam Prism Probability Bars */}
+                <details className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  <summary className="cursor-pointer">How these estimates work</summary>
+                  <p className="mt-2">Work time uses your monthly income and work hours, with a minimum hourly rate of ₹100. Goal delay assumes you save 25% of your income over 30 days, at least ₹50 a day. The 10-year estimate assumes a single investment growing at 12% a year. Actual returns vary.</p>
+                  <p className="mt-2">Regret and FOMO are AI estimates based on your description.</p>
+                </details>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[12px]">
@@ -1480,23 +1426,6 @@ export default function FirewallPage() {
                     </LiftText>
                   )}
                 </motion.button>
-              </motion.section>
-            ) : !loading ? (
-              <motion.section
-                key="firewall-empty"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-                className="editorial-card p-7 sm:p-9 text-center flex flex-col items-center justify-center gap-2.5"
-              >
-                <div className="h-10 w-10 rounded-[11px] bg-[var(--bg-well)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--ink-secondary)]">
-                  <ShieldAlert className="h-5 w-5" strokeWidth={1.7} />
-                </div>
-                <p className="text-[13.5px] font-medium text-[var(--ink-secondary)] max-w-sm leading-relaxed">
-                  Speak, type, or pick a sample to see the work-hour and 10-year
-                  SIP reality before you buy
-                </p>
               </motion.section>
             ) : null}
           </AnimatePresence>

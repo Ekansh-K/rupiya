@@ -242,15 +242,15 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
   const navItems = [
     {
       href: "/",
-      label: isEn ? "Overview" : getUiText(language, "navOverview"),
+      label: isEn ? "Dashboard" : getUiText(language, "navOverview"),
       mobileLabel: isEn ? "Home" : getUiText(language, "navOverview"),
       icon: LayoutGrid,
       hasDot: openLeaksCount > 0,
     },
     {
       href: "/xray",
-      label: isEn ? "X-Ray" : getUiText(language, "navXray"),
-      mobileLabel: isEn ? "X-Ray" : getUiText(language, "navXray"),
+      label: isEn ? "Expense Scanner" : getUiText(language, "navXray"),
+      mobileLabel: isEn ? "Scanner" : getUiText(language, "navXray"),
       icon: ScanLine,
       hasDot: false,
     },
@@ -510,7 +510,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
             return (
               <MotionLink
                 key={item.href}
-                href={item.href}
+                href={item.href} data-tour={item.href}
                 aria-current={active ? "page" : undefined}
                 aria-label={item.label}
                 onMouseEnter={() => updateBubble({ index, hovered: true })}
@@ -913,7 +913,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                 className="relative"
               >
                 <Link
-                  href={item.href}
+                  href={item.href} data-tour={item.href}
                   aria-current={active ? "page" : undefined}
                   aria-label={item.mobileLabel}
                   className={`relative flex items-center justify-center rounded-full transition-colors ${

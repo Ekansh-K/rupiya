@@ -1,3 +1,5 @@
+import { supportedAmount } from "@/lib/scan-evidence";
+import { daysUntilReturn, printedReturnDate } from "@/lib/returns";
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -126,37 +128,11 @@ function normalizePaymentRail(
   return fallback;
 }
 
-function normalizeMerchantKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-function findMatchingLeak(
-  merchant: string,
-  amountInr: number,
-  isLeakFlag: boolean,
-  leaks: MoneyLeak[]
-): MoneyLeak | undefined {
-  const mKey = normalizeMerchantKey(merchant);
-  if (mKey) {
-    const exactMatch = leaks.find((l) => {
-      const lKey = normalizeMerchantKey(l.merchant);
-      const merchantMatches =
-        lKey.length > 0 && (lKey.includes(mKey) || mKey.includes(lKey));
-      return merchantMatches && Math.abs(l.amountInr - amountInr) <= 1;
-    });
-    if (exactMatch) return exactMatch;
-  }
-  if (isLeakFlag) {
-    if (mKey) {
-      const merchantOnly = leaks.find((l) => {
-        const lKey = normalizeMerchantKey(l.merchant);
-        return lKey.length > 0 && (lKey.includes(mKey) || mKey.includes(lKey));
-      });
-      if (merchantOnly) return merchantOnly;
-    }
-    return leaks.find((l) => Math.abs(l.amountInr - amountInr) <= 1);
-  }
-  return undefined;
+function findMatchingLeak(merchant: string, amount: number, leaks: MoneyLeak[]) {
+  const key = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const target = key(merchant);
+  const matches = leaks.filter(leak => target && key(leak.merchant) === target && leak.amountInr === amount);
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 function safeNumber(value: unknown, fallback = 0): number {
@@ -173,20 +149,12 @@ function safeString(value: unknown, fallback = ""): string {
   return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-function clamp01(n: number): number {
-  if (!Number.isFinite(n)) return 0.5;
-  return Math.max(0, Math.min(1, Number(n.toFixed(4))));
-}
-
 function addProduct(list: SarvamProductTag[], tag: SarvamProductTag): void {
   if (!list.includes(tag)) list.push(tag);
 }
 
-function extractNoul(answer: PrismAnswer | undefined, fallback: number): number {
-  if (answer && answer.type === "noul") {
-    return clamp01(answer.noul);
-  }
-  return fallback;
+function extractNoul(answer: PrismAnswer | undefined) {
+  if (answer?.type === "noul" && answer.noul >= 0 && answer.noul <= 1) return answer.noul;
 }
 
 function extractSeverity(
@@ -239,9 +207,8 @@ interface RawExtractedWarranty {
   merchant?: unknown;
   purchaseDate?: unknown;
   amountInr?: unknown;
-  returnDeadline?: unknown;
+  returnEvidence?: unknown;
   warrantyUntil?: unknown;
-  daysLeftReturn?: unknown;
 }
 
 interface RawExtractedTransaction {
@@ -271,7 +238,7 @@ Detect EVERY genuine Indian consumer money leak, including:
 3. "dark_pattern_fee": Quick-commerce/delivery/ticketing dark patterns — handling fees, surge/rain fees, small cart fees, platform fees, inflated packaging charges, pre-checked charity donations, forced tips, or auto-added passes.
 4. "credit_card_fee": Hidden Dynamic Currency Conversion (DCC) markups, unexpected annual/renewal fees, utility/rent/wallet surcharge, finance charges, or forex markups.
 5. "bill_overcharge": Hospital/clinic unbundled consumables (gloves, syringes, PPE, drapes), duplicate line items, inflated MRP/pharmacy billing, or utility overbilling.
-6. "illegal_service_charge": Mandatory restaurant/hotel service charge (5%–10% added by default, violating CCPA guidelines).
+6. "illegal_service_charge": A separately itemized service charge to check. Do not claim a legal violation.
 7. "missed_tax_reimbursement": Unclaimed Section 80C/80D preventive health checkups, medical insurance, or employer-reimbursable bills (broadband, books, fuel, LTA).
 
 Return strictly this JSON schema (no markdown commentary outside JSON):
@@ -288,7 +255,7 @@ Return strictly this JSON schema (no markdown commentary outside JSON):
       "transactionRef": "UTR / Mandate ID / Bill No if present, else empty string",
       "summary": "1-2 clear sentences explaining the leak and why the user is losing money.",
       "evidenceSnippet": "Exact short verbatim snippet from the document proving this leak",
-      "indianRuleHint": "Specific Indian rule (e.g., RBI UPI AutoPay mandate revocation, CCPA Dark Patterns 2023, CCPA Service Charge ban, RBI TAT ₹100/day, Income Tax Sec 80D)"
+      "indianRuleHint": "Policy to check, if applicable"
     }
   ],
   "convenienceTax": {
@@ -306,9 +273,8 @@ Return strictly this JSON schema (no markdown commentary outside JSON):
       "merchant": "Seller / Store",
       "purchaseDate": "YYYY-MM-DD",
       "amountInr": 14999,
-      "returnDeadline": "YYYY-MM-DD",
-      "warrantyUntil": "YYYY-MM-DD",
-      "daysLeftReturn": 7
+      "returnEvidence": "Exact printed line containing the return deadline",
+      "warrantyUntil": "YYYY-MM-DD or empty"
     }
   ],
   "transactions": [
@@ -326,7 +292,8 @@ Return strictly this JSON schema (no markdown commentary outside JSON):
 
 Rules:
 - Populate "convenienceTax" ONLY if the document is a quick-commerce, food delivery, or ticketing checkout with fees; otherwise set "convenienceTax" to null.
-- Populate "warranties" if any electronics, appliance, gadget, or returnable product purchase appears; otherwise [].
+- Include a return only if a specific return deadline is printed. Never infer a return period from a product, seller or warranty.
+- Quote evidenceSnippet verbatim. Only flag the disputed difference, never the full receipt total without evidence. Do not infer a violation from a service charge alone. Omit speculative findings. Explain the calculation in summary.
 - Populate "transactions" with up to 12 transactions found in the statement/bill/SMS, including BOTH routine non-leak spends (e.g., Metro, Groceries, Utilities, Pharmacy) AND leaked charges. Set "isLeak": true only when the transaction matches a leak.
 - All numeric amounts must be plain INR numbers (no ₹ symbols or commas).
 - Include up to 6 highest-impact leaks sorted by financial impact.`;
@@ -474,14 +441,20 @@ ${extractedDocText.slice(0, 14000)}`;
     }
 
     const docType = normalizeDocType(extraction.docType, docTypeHint);
-    const rawLeaks = Array.isArray(extraction.leaks) ? extraction.leaks.slice(0, 6) : [];
+    const rawLeaks = Array.isArray(extraction.leaks) ? extraction.leaks.filter(item =>
+      item && VALID_LEAK_CATEGORIES.includes(item.category as LeakCategory) &&
+      supportedAmount(safeString(item.category), safeString(item.title), safeString(item.summary),
+        safeString(item.evidenceSnippet), Math.round(safeNumber(item.amountInr))) &&
+      safeString(item.evidenceSnippet) &&
+      extractedDocText.replace(/\s+/g, " ").includes(safeString(item.evidenceSnippet).trim().replace(/\s+/g, " "))
+    ).slice(0, 6) : [];
 
     // Score each detected leak in parallel with Sarvam Prism (/v2/systemone)
     const prismLatencies: number[] = [];
     const scoredLeaks: MoneyLeak[] = await Promise.all(
       rawLeaks.map(async (item, idx): Promise<MoneyLeak> => {
         const amountInr = Math.round(safeNumber(item.amountInr, 0));
-        const isRecurringMonthly = Boolean(item.isRecurringMonthly);
+        const isRecurringMonthly = item.isRecurringMonthly === true;
         const category = normalizeCategory(item.category);
         const title = safeString(item.title, `Detected Leak #${idx + 1}`);
         const merchant = safeString(item.merchant, "Unknown Merchant");
@@ -492,7 +465,7 @@ ${extractedDocText.slice(0, 14000)}`;
         const evidenceSnippet = safeString(item.evidenceSnippet, `${merchant} - ₹${amountInr}`);
         const indianRuleHint = safeString(
           item.indianRuleHint,
-          "RBI / CCPA Consumer Protection Guidelines"
+          "Check the merchant’s terms"
         );
         const detectedDate = safeString(item.detectedDate, todayIso);
         const transactionRef = safeString(item.transactionRef) || undefined;
@@ -546,9 +519,9 @@ ${extractedDocText.slice(0, 14000)}`;
           );
 
           prismScores = {
-            isLeakProb: extractNoul(prismRes.answers.is_leak, 0.8),
-            overchargeOrTrapProb: extractNoul(prismRes.answers.overcharge_or_trap, 0.72),
-            recoverabilityProb: extractNoul(prismRes.answers.recoverable, 0.78),
+            isLeakProb: extractNoul(prismRes.answers.is_leak),
+            overchargeOrTrapProb: extractNoul(prismRes.answers.overcharge_or_trap),
+            recoverabilityProb: extractNoul(prismRes.answers.recoverable),
             severityLabel: sev.label,
             severityScore: sev.score,
             latencyMs: prismRes.latencyMs,
@@ -556,9 +529,6 @@ ${extractedDocText.slice(0, 14000)}`;
         } catch {
           const fallbackSev = extractSeverity(undefined, amountInr, isRecurringMonthly);
           prismScores = {
-            isLeakProb: 0.78,
-            overchargeOrTrapProb: 0.7,
-            recoverabilityProb: 0.75,
             severityLabel: fallbackSev.label,
             severityScore: fallbackSev.score,
           };
@@ -577,6 +547,7 @@ ${extractedDocText.slice(0, 14000)}`;
           transactionRef,
           summary,
           evidenceSnippet,
+          evidenceMatched: true,
           indianRuleHint,
           prism: prismScores,
           status: "open",
@@ -633,7 +604,7 @@ ${extractedDocText.slice(0, 14000)}`;
         const computedPct =
           itemSubtotalInr > 0 && hiddenFeesInr > 0
             ? Number(((hiddenFeesInr / itemSubtotalInr) * 100).toFixed(1))
-            : Number(safeNumber(rawCt.convenienceTaxPercent, 0).toFixed(1));
+            : 0;
         convenienceTax = {
           platform: safeString(rawCt.platform, sourceLabel),
           itemSubtotalInr,
@@ -648,17 +619,22 @@ ${extractedDocText.slice(0, 14000)}`;
     const warranties: WarrantyItem[] = Array.isArray(extraction.warranties)
       ? extraction.warranties
           .filter((w) => safeString(w.productName).length > 0)
-          .map((w) => ({
-            id: `war_${crypto.randomUUID().slice(0, 8)}`,
-            productName: safeString(w.productName, "Purchased Item"),
-            merchant: safeString(w.merchant, sourceLabel),
-            purchaseDate: safeString(w.purchaseDate, todayIso),
-            amountInr: Math.round(safeNumber(w.amountInr, 0)),
-            returnDeadline: safeString(w.returnDeadline, todayIso),
-            warrantyUntil: safeString(w.warrantyUntil, todayIso),
-            daysLeftReturn: Math.round(safeNumber(w.daysLeftReturn, 0)),
-            sourceDoc: sourceLabel,
-          }))
+          .flatMap((w) => {
+            const returnEvidence = safeString(w.returnEvidence);
+            const returnDeadline = printedReturnDate(returnEvidence, extractedDocText);
+            if (!returnDeadline) return [];
+            return [{
+              id: `war_${crypto.randomUUID().slice(0, 8)}`,
+              productName: safeString(w.productName, "Purchased Item"),
+              merchant: safeString(w.merchant, sourceLabel),
+              purchaseDate: safeString(w.purchaseDate),
+              amountInr: Math.round(safeNumber(w.amountInr, 0)),
+              returnDeadline, returnEvidence,
+              warrantyUntil: safeString(w.warrantyUntil),
+              daysLeftReturn: daysUntilReturn(returnDeadline) ?? 0,
+              sourceDoc: sourceLabel,
+            }];
+          })
       : [];
 
     const totalMonthlyLeakInr = finalLeaks
@@ -689,11 +665,9 @@ ${extractedDocText.slice(0, 14000)}`;
         const amountInr = Math.round(safeNumber(item.amountInr, 0));
         if (!merchant || amountInr <= 0) return null;
 
-        const flaggedAsLeak = Boolean(item.isLeak);
         const matchedLeak = findMatchingLeak(
           merchant,
           amountInr,
-          flaggedAsLeak,
           scoredLeaks
         );
         const defaultRail: ActivityTransaction["paymentRail"] =
@@ -713,7 +687,7 @@ ${extractedDocText.slice(0, 14000)}`;
             item.category,
             matchedLeak ? matchedLeak.category.replace(/_/g, " ") : "General"
           ),
-          isLeak: Boolean(flaggedAsLeak || matchedLeak),
+          isLeak: Boolean(matchedLeak),
           ...(matchedLeak ? { leakId: matchedLeak.id } : {}),
           source: sourceLabel,
           note: safeString(item.note, matchedLeak?.title) || undefined,

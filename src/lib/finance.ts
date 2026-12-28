@@ -61,8 +61,8 @@ export const LEAK_CATEGORY_META: Record<
   zombie_subscription: { label: "Zombie Subscription", shortLabel: "Zombie Sub", tone: "danger" },
   dark_pattern_fee: { label: "Dark-Pattern Fee", shortLabel: "Dark Pattern", tone: "warn" },
   credit_card_fee: { label: "Credit Card Hidden Fee", shortLabel: "Card Fee", tone: "danger" },
-  bill_overcharge: { label: "Bill Overcharge", shortLabel: "Overcharge", tone: "danger" },
-  illegal_service_charge: { label: "Illegal Service Charge", shortLabel: "CCPA Violation", tone: "warn" },
+  bill_overcharge: { label: "Bill Overcharge", shortLabel: "Possible overcharge", tone: "danger" },
+  illegal_service_charge: { label: "Service charge to check", shortLabel: "Service charge", tone: "warn" },
   missed_tax_reimbursement: { label: "Unclaimed Tax / Benefit", shortLabel: "Unclaimed", tone: "prism" },
 };
 
@@ -90,9 +90,9 @@ export const FIREWALL_PERSONAS: FirewallPersonaConfig[] = [
     id: "ruthless_ca",
     name: "CA Friend",
     hindiTag: "Math",
-    role: "Work hours & 12% SIP math",
+    role: "Work hours and investment growth",
     speaker: "shubh_enhi_banking",
-    toneHint: "Speak like a razor-sharp Indian Chartered Accountant friend who breaks every purchase into work hours, opportunity cost, and 12% SIP compounding.",
+    toneHint: "Speak like a razor-sharp Indian Chartered Accountant friend who breaks every purchase into work hours, opportunity cost, and hypothetical investment growth.",
     sampleQuote: "₹7,500 today is ₹23k in 10 years.",
   },
   {
@@ -103,6 +103,18 @@ export const FIREWALL_PERSONAS: FirewallPersonaConfig[] = [
     speaker: "sanchita_enhi_companion",
     toneHint: "Speak like a warm, supportive Indian elder sister who validates the urge without guilt, then gently suggests parking it in a 48-hour cooldown vault.",
     sampleQuote: "Wait 48 hours, buy guilt-free if you still want it.",
+  },
+  {
+    id: "best_friend", name: "Best Friend", hindiTag: "Casual",
+    role: "An honest second opinion", speaker: "shubh_enhi_ads",
+    toneHint: "Talk like a close friend. Notice what they already own and ask whether they would still want this without the sale.",
+    sampleQuote: "Would you still want these tomorrow?",
+  },
+  {
+    id: "coach", name: "Savings Coach", hindiTag: "Practical",
+    role: "A plan for your goal", speaker: "pooja_gu_conversational",
+    toneHint: "Be practical and encouraging. Suggest one realistic way to fit the purchase into their savings plan.",
+    sampleQuote: "How about setting aside a little each month?",
   },
 ];
 
@@ -126,7 +138,7 @@ export const DISCUSSION_STYLE_OPTIONS: DiscussionStyleOption[] = [
     id: "cold_numbers",
     label: "Hard numbers & math",
     shortLabel: "Numbers first",
-    description: "Break it into work hours, hidden fees & 10-year SIP loss.",
+    description: "Break it into work hours, hidden fees & potential investment growth.",
     matchedPersona: "ruthless_ca",
   },
   {

@@ -90,7 +90,7 @@ function normalizeOptionalPersona(
   if (
     value === "indian_papa" ||
     value === "ruthless_ca" ||
-    value === "elder_sister"
+    value === "elder_sister" || value === "best_friend" || value === "coach"
   ) {
     return value;
   }
@@ -476,21 +476,22 @@ Persona style: ${personaConfig.toneHint}${preferenceGuidance}
 Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
 Format rules:
 - Directly answer the user's latest comeback/excuse in character without repeating your earlier speech verbatim.
-- Strictly 2 to 3 punchy spoken sentences.
-- Ground your comeback using the real numbers (${workHoursCost} work hours, ${goalDelayDays} days delay to "${profile.savingsGoalName}", ${formatINR(tenYearSipValueInr)} in a 10-year 12% SIP) — cite at least two naturally.
+- Strictly 2 to 3 short conversational sentences.
+- Ground your comeback using the real numbers (${workHoursCost} work hours, ${goalDelayDays} days delay to "${profile.savingsGoalName}", ${formatINR(tenYearSipValueInr)} if invested once for 10 years at an assumed 12% annual return) — pick one only if useful.
 - Align clearly with the updated firewall verdict: "${verdict}" (regret ${Math.round(regretProbability * 100)}%, FOMO ${Math.round(fomoProbability * 100)}%, category ${spendCat.choice}, existing leaks ${formatINR(monthlyLeaksInr)}/month).
 - Output plain spoken prose ONLY: NO bullet points, NO markdown, NO emojis, NO quotation marks wrapping the reply.`
       : `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall.
 Persona style: ${personaConfig.toneHint}${preferenceGuidance}
 Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
 Format rules:
-- Strictly 2 to 3 punchy spoken sentences.
-- Reference ALL THREE exact numbers: ${workHoursCost} work hours, ${goalDelayDays} days delay to "${profile.savingsGoalName}", and ${formatINR(tenYearSipValueInr)} in a 10-year 12% SIP.
+- Strictly 2 to 3 short conversational sentences.
+- Use just one relevant estimate from these figures: ${workHoursCost} work hours, ${goalDelayDays} days delay to "${profile.savingsGoalName}", and ${formatINR(tenYearSipValueInr)} if invested once for 10 years at an assumed 12% annual return.
 - Align clearly with the firewall verdict: "${verdict}".
 - Output plain spoken prose ONLY: NO bullet points, NO markdown, NO emojis, NO quotation marks wrapping the reply.`;
 
     const personaMessages: ChatMessage[] = [
-      { role: "system", content: personaSystemContent },
+      { role: "system", content: personaSystemContent +
+        " Speak like a friend in a short voice note. Start with one detail they mentioned. Give a clear opinion and a practical next step. No scolding, verdict labels, invented motives or guilt. Treat costs as estimates and future growth as hypothetical. Never imply they already spent the money." },
     ];
 
     if (isMultiTurn) {

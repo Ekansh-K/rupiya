@@ -310,15 +310,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const activePersonaConfig = getPersonaConfig(effectivePersona);
 
   const handleDiscussionChange = (nextStyle: FirewallDiscussionStyle) => {
-    const matched = resolveFirewallPersonaFromPreferences(
-      nextStyle,
-      currentRebuttalStyle
-    );
-    updateProfile({
-      discussionStyle: nextStyle,
-      preferredPersona: matched,
-      personaManuallyOverridden: false,
-    });
+    updateProfile({ discussionStyle: nextStyle });
   };
 
   const handleRebuttalChange = (nextRebuttal: FirewallRebuttalStyle) => {
@@ -330,7 +322,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const handleManualPersonaSelect = (nextPersona: FirewallPersonaId) => {
     updateProfile({
       preferredPersona: nextPersona,
-      personaManuallyOverridden: nextPersona !== autoPersona,
+      personaManuallyOverridden: true,
     });
   };
 
@@ -760,10 +752,6 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                           <h4 className="text-[14px] font-semibold text-[var(--ink-primary)]">
                             Firewall conversation &amp; rebuttal style
                           </h4>
-                          <p className="mt-0.5 text-[12.5px] text-[var(--ink-muted)]">
-                            Your preferences auto-assign your Firewall voice and
-                            shape how Rupiya pushes back.
-                          </p>
                         </div>
 
                         <button

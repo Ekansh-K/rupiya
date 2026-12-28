@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
+  Check,
   ChevronDown,
   Headphones,
   Loader2,
@@ -17,7 +18,6 @@ import { AppShell } from "@/components/AppShell";
 import { LiftText } from "@/components/LiftText";
 import { useChupkeSe } from "@/lib/store";
 import { formatINR } from "@/lib/finance";
-import { DEMO_FAMILY_PRESETS } from "@/lib/demo-packs";
 import {
   SUPPORTED_LANGUAGES,
   type FamilyEntry,
@@ -26,38 +26,8 @@ import {
 } from "@/types/chupkese";
 
 type FeedFilter = "all" | "flagged";
+const ANDROID = process.env.NEXT_PUBLIC_RUPIYA_ANDROID === "1";
 
-interface MemberPreset {
-  id: string;
-  pillLabel: string;
-  memberName: string;
-  memberRole: string;
-}
-
-const MEMBER_PILLS: MemberPreset[] = [
-  { id: "mom", pillLabel: "Mom", memberName: "Sunita Devi", memberRole: "Mother" },
-  { id: "dad", pillLabel: "Dad", memberName: "Subramanian", memberRole: "Father" },
-  { id: "dadi", pillLabel: "Dadi", memberName: "Kamala Dadi", memberRole: "Grandmother" },
-  { id: "self", pillLabel: "Self", memberName: "Arjun", memberRole: "Self" },
-];
-
-const QUICK_FAMILY_SAMPLES = [
-  {
-    preset: DEMO_FAMILY_PRESETS[0],
-    label: "Mom · Pharmacy",
-    memberId: "mom",
-  },
-  {
-    preset: DEMO_FAMILY_PRESETS[1],
-    label: "Dad · Electricity",
-    memberId: "dad",
-  },
-  {
-    preset: DEMO_FAMILY_PRESETS[2],
-    label: "Dadi · Groceries",
-    memberId: "dadi",
-  },
-];
 
 const SPRING_PILL = { type: "spring" as const, stiffness: 460, damping: 34 };
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -84,9 +54,11 @@ function formatSeconds(sec: number): string {
 
 export default function FamilyPage() {
   const {
+    profile, updateProfile,
     language,
     familyEntries,
     addFamilyEntry,
+    removeFamilyEntry,
     totalMonthlyLeaksInr,
     totalMoneyRescuedInr,
     openLeaksCount,
@@ -108,11 +80,18 @@ export default function FamilyPage() {
   const [digestDuration, setDigestDuration] = useState(0);
 
   // Add Expense Card state
-  const [selectedMemberId, setSelectedMemberId] = useState<string>("mom");
-  const [spokenLang, setSpokenLang] = useState<IndianLanguageCode>("hi-IN");
+  const [selectedMemberId, setSelectedMemberId] = useState("self");
+  const [newMember, setNewMember] = useState<string | null>(null);
+  const members = useMemo(() => [
+    { id: "self", memberName: "Self", memberRole: "Self" },
+    ...(profile.familyMembers ?? []).map(name => ({ id: name, memberName: name, memberRole: "Family" })),
+  ], [profile.familyMembers]);
+  const [spokenLang, setSpokenLang] = useState<IndianLanguageCode>(ANDROID ? language : "hi-IN");
   const [noteText, setNoteText] = useState("");
   const [logLoading, setLogLoading] = useState(false);
   const [logError, setLogError] = useState<string | null>(null);
+  const expenseCard = useRef<HTMLElement>(null);
+  const [receipt, setReceipt] = useState<FamilyEntry | null>(null);
 
   // Feed filter state
   const [feedFilter, setFeedFilter] = useState<FeedFilter>("all");
@@ -206,11 +185,7 @@ export default function FamilyPage() {
     }
   };
 
-  const selectedMember = useMemo(
-    () =>
-      MEMBER_PILLS.find((m) => m.id === selectedMemberId) ?? MEMBER_PILLS[0],
-    [selectedMemberId]
-  );
+  const selectedMember = members.find(m => m.id === selectedMemberId) ?? members[0];
 
   const submitTextEntry = useCallback(
     async (opts?: {
@@ -218,14 +193,20 @@ export default function FamilyPage() {
       memberName?: string;
       memberRole?: string;
       spokenLanguage?: IndianLanguageCode;
+      expectedAmount?: number;
     }) => {
       const textToSend = (opts?.text ?? noteText).trim();
+      if (textToSend.length > 1200) {
+        setLogError("Shorten your expense to 1,200 characters.");
+        return;
+      }
       if (!textToSend) {
         setLogError("Enter or dictate an expense first.");
         return;
       }
 
       setLogLoading(true);
+      setReceipt(null);
       setLogError(null);
       setMicError(null);
 
@@ -247,11 +228,21 @@ export default function FamilyPage() {
           throw new Error(data.error || "Failed to log entry.");
         }
 
+        if (
+          !(data.entry.amountInr > 0) ||
+          (opts?.expectedAmount !== undefined && data.entry.amountInr !== opts.expectedAmount)
+        ) {
+          setLogError("Check the amount and tap Log expense. Nothing was saved.");
+          return;
+        }
         addFamilyEntry(data.entry);
+        setReceipt(data.entry);
+        setFeedFilter("all");
         setNoteText("");
       } catch (err) {
         setLogError(
-          err instanceof Error ? err.message : "Could not log entry."
+          err instanceof TypeError ? "Couldn’t connect. Your note is here. Try again when online."
+            : err instanceof Error ? err.message : "Could not log entry."
         );
       } finally {
         setLogLoading(false);
@@ -260,9 +251,57 @@ export default function FamilyPage() {
     [noteText, selectedMember, spokenLang, language, addFamilyEntry]
   );
 
+  const acceptSpeech = useEffectEvent((text: string, spokenLanguage?: IndianLanguageCode) => {
+    // Only a single unambiguous amount that agrees with the server can be saved hands-free.
+    const amounts = text.replace(/(\d),(?=\d{2,3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g);
+    const amount = Number(amounts?.[0]);
+    const purchase = /₹|\b(?:rs|inr|rupees?|spent|paid|bought)\b|रुप[यए]|खर्च/i.test(text);
+    if (
+      logLoading || !purchase || amounts?.length !== 1 ||
+      !Number.isSafeInteger(amount) || amount <= 0 ||
+      /\b(?:cancel|undo|don['’]t|didn['’]t|not|should|would|might|refund|received)\b/i.test(text)
+    ) {
+      setLogError("Check the expense and amount before saving.");
+      return;
+    }
+    void submitTextEntry({
+      text, memberName: "Self", memberRole: "Self", spokenLanguage, expectedAmount: amount,
+    });
+  });
+
+  useEffect(() => {
+    function readVoiceDraft() {
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      if (!params.has("expense")) return;
+      window.history.replaceState(null, "", location.pathname + location.search);
+      const code = params.get("lang");
+      const spoken = SUPPORTED_LANGUAGES.find(
+        (lang) => lang.code === (code === "or" ? "od-IN" : code + "-IN")
+      );
+      setSelectedMemberId("self");
+      if (spoken) setSpokenLang(spoken.code);
+      const text = params.get("expense")?.trim() ?? "";
+      setNoteText(text);
+      setReceipt(null);
+      setLogError(null);
+      expenseCard.current?.scrollIntoView({ block: "center" });
+      if (ANDROID && params.get("spoken") === "1" && text) {
+        acceptSpeech(text, spoken?.code);
+      }
+    }
+
+    const frame = requestAnimationFrame(readVoiceDraft);
+    window.addEventListener("hashchange", readVoiceDraft);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", readVoiceDraft);
+    };
+  }, []);
+
   const submitAudioBlob = useCallback(
     async (blob: Blob) => {
       setLogLoading(true);
+      setReceipt(null);
       setLogError(null);
       try {
         const formData = new FormData();
@@ -288,7 +327,14 @@ export default function FamilyPage() {
           throw new Error(data.error || "Voice dictation failed.");
         }
 
+        if (!(data.entry.amountInr > 0)) {
+          setNoteText(data.entry.rawTranscript);
+          setLogError("Add the amount before saving.");
+          return;
+        }
         addFamilyEntry(data.entry);
+        setReceipt(data.entry);
+        setFeedFilter("all");
       } catch (err) {
         setLogError(
           err instanceof Error ? err.message : "Voice dictation failed."
@@ -368,23 +414,14 @@ export default function FamilyPage() {
       recordTimerRef.current = setInterval(() => {
         setRecordSeconds((prev) => prev + 1);
       }, 1000);
-    } catch {
-      setMicError("Mic permission denied. Type below instead.");
+    } catch (error) {
+      mediaStreamRef.current?.getTracks().forEach(track => track.stop());
+      setMicError(error instanceof DOMException && error.name === "NotAllowedError"
+        ? "Tap the mic to retry. If there’s no prompt, allow Microphone in app settings."
+        : "Couldn’t start recording. Close other apps using the mic and try again.");
       setIsRecording(false);
     }
   }, [submitAudioBlob]);
-
-  const handleSampleClick = (item: (typeof QUICK_FAMILY_SAMPLES)[number]) => {
-    setSelectedMemberId(item.memberId);
-    setSpokenLang(item.preset.language);
-    setNoteText(item.preset.text);
-    void submitTextEntry({
-      text: item.preset.text,
-      memberName: item.preset.memberName,
-      memberRole: item.preset.memberRole,
-      spokenLanguage: item.preset.language,
-    });
-  };
 
   const flaggedCount = useMemo(
     () => familyEntries.filter((entry) => entry.flaggedAsLeak).length,
@@ -428,7 +465,22 @@ export default function FamilyPage() {
         {/* Left Column: Add an expense FIRST + Weekly audio recap below */}
         <div className="lg:col-span-5 space-y-5">
           {/* 1. Add an expense Card */}
-          <section className="editorial-card p-4 sm:p-5 space-y-3.5">
+          <section ref={expenseCard} className="editorial-card p-4 sm:p-5 space-y-3.5">
+            {receipt && (
+              <div role="status" className="flex items-center gap-3 rounded-xl border border-[var(--safe-border)] bg-[var(--safe-bg)] p-3 text-[var(--safe)]">
+                <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0 flex-1 text-[13px]">
+                  <strong className="block text-[15px]">{formatINR(receipt.amountInr)} logged</strong>
+                  <p className="break-words">{receipt.rawTranscript || receipt.englishSummary}</p>
+                </div>
+                <button type="button" className="min-h-11 px-1 text-sm font-semibold underline underline-offset-4"
+                  onClick={() => {
+                    removeFamilyEntry(receipt.id);
+                    setNoteText(receipt.rawTranscript);
+                    setReceipt(null);
+                  }}>Undo</button>
+              </div>
+            )}
             <div className="text-[11px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
               Add an expense
             </div>
@@ -436,7 +488,7 @@ export default function FamilyPage() {
             {/* Member Pills + Spoken Language */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
-                {MEMBER_PILLS.map((member) => {
+                {members.map((member) => {
                   const active = selectedMemberId === member.id;
                   return (
                     <motion.button
@@ -451,10 +503,11 @@ export default function FamilyPage() {
                           : "btn-lift btn-lift-surface bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)]"
                       }`}
                     >
-                      <span>{member.pillLabel}</span>
+                      <span>{member.memberName}</span>
                     </motion.button>
                   );
                 })}
+                <button type="button" className="rounded-full border border-[var(--border-hairline)] px-3 text-sm" onClick={() => setNewMember("")}>+ Add member</button>
               </div>
 
               <select
@@ -477,6 +530,22 @@ export default function FamilyPage() {
               </select>
             </div>
 
+            {newMember !== null && (
+              <form className="flex gap-3 text-sm" onSubmit={event => {
+                event.preventDefault();
+                const name = newMember.trim();
+                if (!name || members.some(m => m.memberName.toLowerCase() === name.toLowerCase())) return;
+                updateProfile({ familyMembers: [...(profile.familyMembers ?? []), name] });
+                setSelectedMemberId(name);
+                setNewMember(null);
+              }}>
+                <input autoFocus aria-label="Member name" placeholder="Member name" maxLength={40}
+                  className="min-w-0 flex-1 rounded-lg bg-[var(--bg-well)] p-3" value={newMember}
+                  onChange={event => setNewMember(event.target.value)} />
+                <button disabled={!newMember.trim() || members.some(m => m.memberName.toLowerCase() === newMember.trim().toLowerCase())} className="disabled:opacity-40">Add</button>
+                <button type="button" onClick={() => setNewMember(null)}>Cancel</button>
+              </form>
+            )}
             {/* Text Input + Dictate & Log Actions */}
             <form
               onSubmit={(e) => {
@@ -488,7 +557,13 @@ export default function FamilyPage() {
               <input
                 type="text"
                 value={noteText}
-                onChange={(e) => setNoteText(e.target.value)}
+                aria-label="Expense description"
+                disabled={logLoading}
+                onChange={(e) => {
+                  setReceipt(null);
+                  setNoteText(e.target.value);
+                  setLogError(null);
+                }}
                 placeholder="Pharmacy bill ₹1,850..."
                 className="w-full h-11 px-3.5 rounded-[10px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-surface-elevated)] text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
               />
@@ -532,7 +607,7 @@ export default function FamilyPage() {
                   className="btn-lift btn-lift-primary flex-1 h-10 px-4 rounded-[10px] bg-[var(--btn-primary-bg)] disabled:opacity-50 text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center cursor-pointer"
                 >
                   {logLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} />
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={2} />Saving…</>
                   ) : (
                     <LiftText>Log expense</LiftText>
                   )}
@@ -540,21 +615,6 @@ export default function FamilyPage() {
               </div>
             </form>
 
-            {/* 3 Compact Example Chips */}
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_FAMILY_SAMPLES.map((item) => (
-                <motion.button
-                  key={item.preset.id}
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  disabled={logLoading}
-                  onClick={() => handleSampleClick(item)}
-                  className="btn-lift btn-lift-surface h-8 px-3 rounded-full bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] text-[12px] font-medium text-[var(--ink-secondary)] cursor-pointer disabled:opacity-50"
-                >
-                  <span>{item.label}</span>
-                </motion.button>
-              ))}
-            </div>
 
             {(micError || logError) && (
               <div className="rounded-[9px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-3 py-2 text-[12.5px] text-[var(--danger)] flex items-center gap-2">

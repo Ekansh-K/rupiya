@@ -10,6 +10,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { hasSupportedAmount } from "@/lib/scan-evidence";
 import { monthlyLeakToSipValue } from "@/lib/finance";
 import type {
   ActivityTransaction,
@@ -29,6 +30,7 @@ import type {
 export type DevProfileId = "demo" | "fresh";
 
 const IS_DEV = process.env.NODE_ENV === "development";
+const ANDROID = process.env.NEXT_PUBLIC_RUPIYA_ANDROID === "1";
 const STORAGE_KEY = "rupiya_state_v1";
 const FRESH_STORAGE_KEY = "rupiya_state_v1_fresh";
 const DEV_PROFILE_KEY = "rupiya_dev_profile";
@@ -441,6 +443,7 @@ interface ChupkeSeContextValue {
   addFirewallEvaluation: (evalItem: FirewallEvaluation) => void;
   familyEntries: FamilyEntry[];
   addFamilyEntry: (entry: FamilyEntry) => void;
+  removeFamilyEntry: (id: string) => void;
   profile: UserFinancialProfile;
   updateProfile: (patch: Partial<UserFinancialProfile>) => void;
   activeRecoveryLeak: MoneyLeak | null;
@@ -460,8 +463,8 @@ interface ChupkeSeContextValue {
 const ChupkeSeContext = createContext<ChupkeSeContextValue | null>(null);
 
 export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
-  const [activeProfileId, setActiveProfileId] = useState<DevProfileId>("demo");
-  const [state, setState] = useState<PersistedState>(createDefaultState);
+  const [activeProfileId, setActiveProfileId] = useState<DevProfileId>(ANDROID ? "fresh" : "demo");
+  const [state, setState] = useState<PersistedState>(ANDROID ? createFreshUserState : createDefaultState);
   const [onboardingForced, setOnboardingForced] = useState(false);
   const [activeRecoveryLeak, setActiveRecoveryLeak] =
     useState<MoneyLeak | null>(null);
@@ -480,7 +483,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     queueMicrotask(() => {
       if (cancelled) return;
       try {
-        let initialProfile: DevProfileId = "demo";
+        let initialProfile: DevProfileId = ANDROID ? "fresh" : "demo";
         if (IS_DEV) {
           const savedProfile = window.localStorage.getItem(DEV_PROFILE_KEY);
           if (savedProfile === "fresh") {
@@ -815,6 +818,13 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const removeFamilyEntry = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      familyEntries: prev.familyEntries.filter((entry) => entry.id !== id),
+    }));
+  }, []);
+
   const updateProfile = useCallback((patch: Partial<UserFinancialProfile>) => {
     setState((prev) => ({
       ...prev,
@@ -833,7 +843,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resetDemoData = useCallback(() => {
-    const fresh = createDefaultState();
+    const fresh = ANDROID ? createFreshUserState() : createDefaultState();
     setState(fresh);
     activeRecoveryLeakRef.current = null;
     setActiveRecoveryLeak(null);
@@ -879,13 +889,18 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const visibleLeaks = useMemo(
+    () => state.leaks.filter(leak => leak.status !== "open" || hasSupportedAmount(leak)),
+    [state.leaks]
+  );
+
   const computed = useMemo(() => {
     let totalMonthlyLeaksInr = 0;
     let totalOneTimeOpenInr = 0;
     let recoveredFromLeaksInr = 0;
     let openLeaksCount = 0;
 
-    for (const leak of state.leaks) {
+    for (const leak of visibleLeaks) {
       const isActive = leak.status === "open" || leak.status === "disputed";
       if (isActive) {
         openLeaksCount += 1;
@@ -893,11 +908,6 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
           totalMonthlyLeaksInr += leak.amountInr;
         } else {
           totalOneTimeOpenInr += leak.amountInr;
-          if (leak.category === "dark_pattern_fee") {
-            totalMonthlyLeaksInr += Math.round(
-              (leak.annualizedDrainInr || leak.amountInr) / 12
-            );
-          }
         }
       } else if (leak.status === "recovered") {
         recoveredFromLeaksInr += leak.recoveredAmountInr ?? leak.amountInr;
@@ -918,7 +928,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       totalMoneyRescuedInr: recoveredFromLeaksInr + rescuedFromCooldownsInr,
       openLeaksCount,
     };
-  }, [state.leaks, state.cooldowns]);
+  }, [visibleLeaks, state.cooldowns]);
 
   const value = useMemo<ChupkeSeContextValue>(
     () => ({
@@ -927,7 +937,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       resetFreshProfile,
       language: state.language,
       setLanguage,
-      leaks: state.leaks,
+      leaks: visibleLeaks,
       transactions: state.transactions,
       onboardingDismissed: state.onboardingDismissed,
       onboardingForced,
@@ -947,6 +957,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       addFirewallEvaluation,
       familyEntries: state.familyEntries,
       addFamilyEntry,
+      removeFamilyEntry,
       profile: state.profile,
       updateProfile,
       activeRecoveryLeak,
@@ -974,12 +985,14 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       resolveCooldown,
       addFirewallEvaluation,
       addFamilyEntry,
+      removeFamilyEntry,
       updateProfile,
       activeRecoveryLeak,
       openRecoveryDrawer,
       closeRecoveryDrawer,
       resetDemoData,
       computed,
+      visibleLeaks,
     ]
   );
 
