@@ -1,0 +1,22 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent android:targetPackage="in.rupiya.voice" android:targetClass="in.rupiya.voice.ExpenseActivity">
+            <parameter android:name="feature" android:key="feature" />
+        </intent>
+    </capability>
+    <capability android:name="custom.actions.intent.LOG_EXPENSE" app:queryPatterns="@array/queries">
+        <intent android:targetPackage="in.rupiya.voice" android:targetClass="in.rupiya.voice.ExpenseActivity">
+            <parameter android:name="expense" android:key="expense"
+                android:mimeType="https://schema.org/Text" />
+        </intent>
+    </capability>
+    <shortcut android:shortcutId="expense" android:shortcutShortLabel="@string/log_expense"
+        android:icon="@drawable/rupiya" android:enabled="true">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="in.rupiya.voice"
+            android:targetClass="in.rupiya.voice.ExpenseActivity" />
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/features" />
+        </capability-binding>
+    </shortcut>
+</shortcuts>

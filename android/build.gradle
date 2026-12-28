@@ -1,0 +1,27 @@
+plugins {
+    id 'com.android.application' version '8.8.2'
+}
+
+android {
+    namespace 'in.rupiya.voice'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'in.rupiya.voice'
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '1.1'
+    }
+    sourceSets.main.assets.srcDir '../out'
+    // Keep Next's _next directory and __next navigation payloads.
+    androidResources.ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+}
+
+def exportUi = tasks.register('exportUi', Exec) {
+    workingDir '..'
+    environment 'RUPIYA_ANDROID', '1'
+    commandLine 'node', 'node_modules/next/dist/bin/next', 'build'
+    inputs.files('../src', '../public', '../next.config.ts', '../package-lock.json', '../tsconfig.json')
+    outputs.dir('../out')
+}
+preBuild.dependsOn exportUi

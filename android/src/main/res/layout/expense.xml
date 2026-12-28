@@ -1,0 +1,6 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/log" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/pill" android:gravity="center" android:paddingHorizontal="12dp"
+    android:drawableStart="@android:drawable/ic_btn_speak_now" android:drawableTint="#B8E6CB"
+    android:text="@string/log_expense" android:textColor="#FFFDF5" android:textSize="14sp"
+    android:fontFamily="sans-serif-medium" />

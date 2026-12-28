@@ -50,4 +50,13 @@ const nextConfig: NextConfig = {
   },
 };
 
+if (process.env.RUPIYA_ANDROID === "1") {
+  // Package the UI only. The deployed Next.js service owns the API routes.
+  nextConfig.output = "export";
+  nextConfig.env = { NEXT_PUBLIC_RUPIYA_ANDROID: "1" };
+  nextConfig.pageExtensions = ["tsx"];
+  nextConfig.images = { unoptimized: true };
+  delete nextConfig.headers;
+}
+
 export default nextConfig;

@@ -1,0 +1,19 @@
+<resources>
+    <string name="log_expense">Log expense</string>
+    <string name="prompt">What did you buy and how much did you spend?</string>
+    <string-array name="features">
+        <item>expense log</item>
+        <item>log expense</item>
+        <item>log an expense</item>
+        <item>add expense</item>
+        <item>voice expenses</item>
+    </string-array>
+    <string-array name="queries">
+        <item>log an expense</item>
+        <item>add an expense</item>
+        <item>record an expense</item>
+        <item>log an expense of $expense</item>
+        <item>record an expense of $expense</item>
+        <item>log that I spent $expense</item>
+    </string-array>
+</resources>
