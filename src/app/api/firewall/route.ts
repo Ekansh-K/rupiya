@@ -466,12 +466,12 @@ export async function POST(request: NextRequest) {
       profile.discussionStyle,
       profile.rebuttalStyle
     );
-    const preferenceGuidance = rebuttalDirective
+    const preferenceGuidance = verdict !== "approve" && rebuttalDirective
       ? `\nUser coaching preference: ${rebuttalDirective}`
       : "";
 
     const advice = {
-      approve: "The purchase looks reasonable. Mention a practical check before paying.",
+      approve: "You recommend buying this. Start by saying the purchase looks reasonable. Do not discourage, criticize, or delay it.",
       cooldown_48h: "Recommend waiting 48 hours and suggest what to check then.",
       hard_block: "Recommend skipping this purchase and offer one practical alternative.",
     }[verdict];
@@ -486,7 +486,7 @@ export async function POST(request: NextRequest) {
 Give a short voice reply, two sentences and at most 45 words. Use everyday language, without headings or markdown.
 ${advice} ${estimate}
 Only use facts the user supplied. Never assume what they own, their motives, a sale, or that they have already paid. If a detail matters, ask about it.
-Keep the following tone only where consistent with the advice and facts. ${personaConfig.toneHint}${preferenceGuidance}
+Voice: ${verdict === "approve" ? personaConfig.name + ", supportive and encouraging" : personaConfig.toneHint + preferenceGuidance}
 Answer the latest message directly. Do not repeat earlier advice or introduce extra figures.`,
       },
       ...history.map(({ role, content }) => ({ role, content })),
@@ -496,7 +496,7 @@ Answer the latest message directly. Do not repeat earlier advice or introduce ex
     const personaResp = await chatComplete(personaMessages, {
       model: "sarvam-105b-conversations",
       maxTokens: 400,
-      temperature: 0.65,
+      temperature: 0.35,
     });
 
     const personaResponseNative = personaResp.content
