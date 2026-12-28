@@ -107,7 +107,7 @@ export const FIREWALL_PERSONAS: FirewallPersonaConfig[] = [
   {
     id: "best_friend", name: "Best Friend", hindiTag: "Casual",
     role: "An honest second opinion", speaker: "shubh_enhi_ads",
-    toneHint: "Talk like a close friend. Notice what they already own and ask whether they would still want this without the sale.",
+    toneHint: "Talk like a close friend. Ask a helpful question if you need more context. Never assume what they own or whether an item is on sale.",
     sampleQuote: "Would you still want these tomorrow?",
   },
   {

@@ -4,12 +4,19 @@ import { lumpSumToSipValue, monthlyLeakToSipValue } from "@/lib/finance";
 // Only compare prices that are explicitly labelled in the same excerpt.
 export function supportedAmount(category: string, title: string, summary: string, evidence: string, amount: number) {
   if (!Number.isFinite(amount) || amount <= 0) return false;
-  if (category === "illegal_service_charge") {
-    return /service\s+(?:charge|fee)|सेवा शुल्क/i.test(evidence) &&
-      (evidence.match(/[0-9][0-9,]*(?:\.\d+)?/g) ?? []).some(n => Math.round(Number(n.replaceAll(",", ""))) === amount);
-  }
-  if (category !== "bill_overcharge" || !/\bMRP\b|maximum retail price/i.test(title + " " + summary)) return true;
   const line = evidence.replaceAll(",", "");
+  if (category === "illegal_service_charge") {
+    const fee = line.match(/(?:service\s+(?:charge|fee)|सेवा शुल्क)(?:\s*\d+(?:\.\d+)?%)?\s*[:=-]?\s*(?:Rs\.?|INR|₹)?\s*(\d+(?:\.\d+)?)(?![\d.%])/i);
+    return !!fee && Math.round(Number(fee[1])) === amount;
+  }
+  if (category === "dark_pattern_fee" && /\b(?:disc|discount)\b/i.test(line) && !/\b(?:fee|charge|surcharge|add-on)\b/i.test(line)) return false;
+  if (category !== "bill_overcharge") return true;
+  if (!/\bMRP\b|maximum retail price/i.test(title + " " + summary + " " + line)) {
+    // A product price or a discount alone does not establish an extra charge.
+    const amounts = (line.match(/\d+(?:\.\d+)?/g) ?? []).filter(n => Math.round(Number(n)) === amount);
+    if (/duplicat|twice/i.test(title + " " + summary)) return amounts.length >= 2;
+    return amounts.length > 0 && /\b(?:overcharge|excess charge|consumables?|gloves?|syringes?|PPE|drapes?|packaging fee)\b/i.test(line);
+  }
   const mrp = line.match(/(?:\bMRP\b|maximum retail price)\s*[:=-]?\s*(?:Rs\.?|INR|₹)?\s*(\d+(?:\.\d+)?)/i);
   const billed = line.match(/(?:billed(?: price)?|charged|selling price|sale price)\s*[:=-]?\s*(?:Rs\.?|INR|₹)?\s*(\d+(?:\.\d+)?)/i);
   return !!mrp && !!billed && Math.round(Number(billed[1]) - Number(mrp[1])) === amount;

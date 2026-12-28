@@ -470,50 +470,28 @@ export async function POST(request: NextRequest) {
       ? `\nUser coaching preference: ${rebuttalDirective}`
       : "";
 
-    const personaSystemContent = isMultiTurn
-      ? `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall, in an ongoing multi-turn debate with the user about buying ${itemName} (~${formatINR(estimatedPriceInr)}).
-Persona style: ${personaConfig.toneHint}${preferenceGuidance}
-Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
-Format rules:
-- Directly answer the user's latest comeback/excuse in character without repeating your earlier speech verbatim.
-- Strictly 2 to 3 short conversational sentences.
-- Ground your comeback using the real numbers (${workHoursCost} work hours, ${goalDelayDays} days delay to "${profile.savingsGoalName}", ${formatINR(tenYearSipValueInr)} if invested once for 10 years at an assumed 12% annual return) — pick one only if useful.
-- Align clearly with the updated firewall verdict: "${verdict}" (regret ${Math.round(regretProbability * 100)}%, FOMO ${Math.round(fomoProbability * 100)}%, category ${spendCat.choice}, existing leaks ${formatINR(monthlyLeaksInr)}/month).
-- Output plain spoken prose ONLY: NO bullet points, NO markdown, NO emojis, NO quotation marks wrapping the reply.`
-      : `You are "${personaConfig.name}" (${personaConfig.hindiTag}) inside Rupiya (रुपया)'s Impulse Firewall.
-Persona style: ${personaConfig.toneHint}${preferenceGuidance}
-Language requirement: Respond naturally in ${langMeta.name} (${langMeta.code}). If ${langMeta.code} is not English, write cleanly in ${langMeta.name} script (natural spoken Indian tone, no robotic translation).
-Format rules:
-- Strictly 2 to 3 short conversational sentences.
-- Use just one relevant estimate from these figures: ${workHoursCost} work hours, ${goalDelayDays} days delay to "${profile.savingsGoalName}", and ${formatINR(tenYearSipValueInr)} if invested once for 10 years at an assumed 12% annual return.
-- Align clearly with the firewall verdict: "${verdict}".
-- Output plain spoken prose ONLY: NO bullet points, NO markdown, NO emojis, NO quotation marks wrapping the reply.`;
+    const advice = {
+      approve: "The purchase looks reasonable. Mention a practical check before paying.",
+      cooldown_48h: "Recommend waiting 48 hours and suggest what to check then.",
+      hard_block: "Recommend skipping this purchase and offer one practical alternative.",
+    }[verdict];
+    const estimate = persona === "coach"
+      ? `It could delay the savings goal by about ${goalDelayDays} days if they save 25% of income.`
+      : `The price represents about ${workHoursCost} hours of work.`;
 
     const personaMessages: ChatMessage[] = [
-      { role: "system", content: personaSystemContent +
-        " Speak like a friend in a short voice note. Start with one detail they mentioned. Give a clear opinion and a practical next step. No scolding, verdict labels, invented motives or guilt. Treat costs as estimates and future growth as hypothetical. Never imply they already spent the money." },
+      {
+        role: "system",
+        content: `You are ${personaConfig.name}, a spending adviser. Reply in ${langMeta.name} using its usual script.
+Give a short voice reply, two sentences and at most 45 words. Use everyday language, without headings or markdown.
+${advice} ${estimate}
+Only use facts the user supplied. Never assume what they own, their motives, a sale, or that they have already paid. If a detail matters, ask about it.
+Keep the following tone only where consistent with the advice and facts. ${personaConfig.toneHint}${preferenceGuidance}
+Answer the latest message directly. Do not repeat earlier advice or introduce extra figures.`,
+      },
+      ...history.map(({ role, content }) => ({ role, content })),
+      { role: "user", content: queryText },
     ];
-
-    if (isMultiTurn) {
-      for (const turn of history) {
-        personaMessages.push({
-          role: turn.role,
-          content: turn.content,
-        });
-      }
-      personaMessages.push({
-        role: "user",
-        content: queryText,
-      });
-    } else {
-      personaMessages.push({
-        role: "user",
-        content: `User wants to buy: ${itemName} (~${formatINR(estimatedPriceInr)}).
-Original query: "${queryText}"
-Prism signals: regret ${Math.round(regretProbability * 100)}%, FOMO ${Math.round(fomoProbability * 100)}%, category ${spendCat.choice}, verdict ${verdict}.
-Existing monthly leaks: ${formatINR(monthlyLeaksInr)}/month.`,
-      });
-    }
 
     const personaResp = await chatComplete(personaMessages, {
       model: "sarvam-105b-conversations",

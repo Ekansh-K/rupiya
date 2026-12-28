@@ -293,7 +293,7 @@ Return strictly this JSON schema (no markdown commentary outside JSON):
 Rules:
 - Populate "convenienceTax" ONLY if the document is a quick-commerce, food delivery, or ticketing checkout with fees; otherwise set "convenienceTax" to null.
 - Include a return only if a specific return deadline is printed. Never infer a return period from a product, seller or warranty.
-- Quote evidenceSnippet verbatim. Only flag the disputed difference, never the full receipt total without evidence. Do not infer a violation from a service charge alone. Omit speculative findings. Explain the calculation in summary.
+- Quote evidenceSnippet verbatim. Only flag the disputed difference, never the full receipt total without evidence. Do not infer a violation from a service charge alone. A retail bag or backpack is merchandise. A discount is a saving. Never flag the list price or discount as a charge. Omit speculative findings. Explain the calculation in summary.
 - Populate "transactions" with up to 12 transactions found in the statement/bill/SMS, including BOTH routine non-leak spends (e.g., Metro, Groceries, Utilities, Pharmacy) AND leaked charges. Set "isLeak": true only when the transaction matches a leak.
 - All numeric amounts must be plain INR numbers (no ₹ symbols or commas).
 - Include up to 6 highest-impact leaks sorted by financial impact.`;
