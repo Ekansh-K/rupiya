@@ -1,6 +1,5 @@
 <resources>
-    <string name="log_expense">Log expense</string>
-    <string name="prompt">What did you buy and how much did you spend?</string>
+    <string name="log_expense">Add expense</string>
     <string-array name="features">
         <item>expense log</item>
         <item>log expense</item>

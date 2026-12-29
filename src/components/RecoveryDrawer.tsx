@@ -82,7 +82,7 @@ export function RecoveryDrawer() {
             closeRecoveryDrawer();
           }}
           onMarkRecovered={(amount) => {
-            updateLeakStatus(activeRecoveryLeak.id, "recovered", amount);
+            updateLeakStatus(activeRecoveryLeak.id, amount<activeRecoveryLeak.amountInr?"disputed":"recovered", amount);
             closeRecoveryDrawer();
           }}
         />
@@ -219,7 +219,7 @@ function RecoveryDrawerPanel({
   const parsedRecoveryAmount =
     recoveryInput.trim() === "" ? NaN : Number(recoveryInput);
   const isRecoveryAmountValid =
-    Number.isFinite(parsedRecoveryAmount) && parsedRecoveryAmount >= 0;
+    Number.isFinite(parsedRecoveryAmount) && parsedRecoveryAmount > 0 && parsedRecoveryAmount <= leak.amountInr;
 
   const handleSubmitRecovery = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -837,6 +837,7 @@ function RecoveryDrawerPanel({
 
         {/* Sticky Footer */}
         <div className="bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] px-4 sm:px-5 py-3 pb-safe shrink-0">
+          <p className="mb-2 text-sm">Rupiya prepares a draft. You submit it to the merchant.</p>
           {recordingRecovery ? (
             <form
               onSubmit={handleSubmitRecovery}
@@ -847,7 +848,7 @@ function RecoveryDrawerPanel({
                   htmlFor="recovery-amount-input"
                   className="text-[12px] font-medium text-[var(--ink-secondary)] whitespace-nowrap"
                 >
-                  Amount received (₹)
+                  Total refunded (₹)
                 </label>
                 <input
                   id="recovery-amount-input"
@@ -899,7 +900,7 @@ function RecoveryDrawerPanel({
                 disabled={leak.status === "disputed"}
                 className="btn-lift btn-lift-surface h-9 px-3.5 rounded-[9px] bg-[var(--bg-surface-elevated)] border border-[var(--border-hairline)] disabled:opacity-50 text-[var(--ink-primary)] text-[13px] font-medium inline-flex items-center cursor-pointer"
               >
-                <LiftText>Mark disputed</LiftText>
+                <LiftText>I submitted the dispute</LiftText>
               </motion.button>
 
               <motion.button

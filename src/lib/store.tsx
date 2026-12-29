@@ -40,7 +40,7 @@ function getStorageKeyForProfile(profileId: DevProfileId): string {
   return profileId === "fresh" ? FRESH_STORAGE_KEY : STORAGE_KEY;
 }
 
-interface PersistedState {
+export interface PersistedState {
   language: IndianLanguageCode;
   leaks: MoneyLeak[];
   transactions: ActivityTransaction[];
@@ -257,7 +257,11 @@ const INITIAL_CONVENIENCE_TAXES: ConvenienceTaxBreakdown[] = [
       { label: "Delivery Partner Fee", amountInr: 45, isDarkPattern: false },
       { label: "Rain Surge Fee", amountInr: 35, isDarkPattern: true },
       { label: "Handling & Packaging", amountInr: 28, isDarkPattern: true },
-      { label: "Pre-Ticked Feeding India Tip", amountInr: 20, isDarkPattern: true },
+      {
+        label: "Pre-Ticked Feeding India Tip",
+        amountInr: 20,
+        isDarkPattern: true,
+      },
       { label: "GST on Extra Fees", amountInr: 14, isDarkPattern: false },
       { label: "Platform Fee", amountInr: 12, isDarkPattern: true },
     ],
@@ -370,7 +374,7 @@ function createFreshUserState(): PersistedState {
 
 function parsePersistedState(
   raw: string | null,
-  fallbackFactory: () => PersistedState
+  fallbackFactory: () => PersistedState,
 ): PersistedState {
   const defaults = fallbackFactory();
   if (!raw) return defaults;
@@ -411,7 +415,20 @@ function parsePersistedState(
   }
 }
 
+export function saveWidgetEntry(entry:FamilyEntry){
+ const raw=localStorage.getItem(FRESH_STORAGE_KEY);
+ const state:PersistedState=raw?JSON.parse(raw):createFreshUserState();
+ if(!state.familyEntries.some(e=>e.id===entry.id))state.familyEntries.unshift(entry);
+ if(entry.memberName!=="Self")state.profile.familyMode=true;
+ localStorage.setItem(FRESH_STORAGE_KEY,JSON.stringify(state));
+}
+
 interface ChupkeSeContextValue {
+  voiceDraft: FamilyEntry | null;
+  setVoiceDraft: (draft:FamilyEntry|null)=>void;
+  editRecords: (change: (state: PersistedState) => PersistedState) => void;
+  backup: () => string;
+  restore: (raw: string | null) => void;
   activeProfileId: DevProfileId;
   switchDevProfile: (profileId: DevProfileId) => void;
   resetFreshProfile: () => void;
@@ -430,13 +447,13 @@ interface ChupkeSeContextValue {
   updateLeakStatus: (
     id: string,
     status: LeakStatus,
-    recoveredAmountInr?: number
+    recoveredAmountInr?: number,
   ) => void;
   warranties: WarrantyItem[];
   convenienceTaxes: ConvenienceTaxBreakdown[];
   cooldowns: CooldownItem[];
   addCooldown: (
-    item: Omit<CooldownItem, "id" | "lockedAt" | "unlocksAt" | "status">
+    item: Omit<CooldownItem, "id" | "lockedAt" | "unlocksAt" | "status">,
   ) => CooldownItem;
   resolveCooldown: (id: string, resolution: "rescued" | "bought") => void;
   firewallHistory: FirewallEvaluation[];
@@ -463,14 +480,19 @@ interface ChupkeSeContextValue {
 const ChupkeSeContext = createContext<ChupkeSeContextValue | null>(null);
 
 export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
-  const [activeProfileId, setActiveProfileId] = useState<DevProfileId>(ANDROID ? "fresh" : "demo");
-  const [state, setState] = useState<PersistedState>(ANDROID ? createFreshUserState : createDefaultState);
+  const [activeProfileId, setActiveProfileId] = useState<DevProfileId>(
+    ANDROID ? "fresh" : "demo",
+  );
+  const [state, setState] = useState<PersistedState>(
+    ANDROID ? createFreshUserState : createDefaultState,
+  );
+  const [voiceDraft,setVoiceDraft]=useState<FamilyEntry|null>(null);
   const [onboardingForced, setOnboardingForced] = useState(false);
   const [activeRecoveryLeak, setActiveRecoveryLeak] =
     useState<MoneyLeak | null>(null);
   const activeRecoveryLeakRef = useRef<MoneyLeak | null>(null);
   const [liveSmsBanner, setLiveSmsBanner] = useState<IngestedSmsEvent | null>(
-    null
+    null,
   );
   const seenSmsIdsRef = useRef<Set<string>>(new Set());
   const lastPollRef = useRef<string>("");
@@ -495,14 +517,16 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
         const raw =
           initialProfile === "fresh"
             ? window.localStorage.getItem(FRESH_STORAGE_KEY)
-            : window.localStorage.getItem(STORAGE_KEY) ??
-              window.localStorage.getItem(LEGACY_STORAGE_KEY);
+            : (window.localStorage.getItem(STORAGE_KEY) ??
+              window.localStorage.getItem(LEGACY_STORAGE_KEY));
 
         setState(
           parsePersistedState(
             raw,
-            initialProfile === "fresh" ? createFreshUserState : createDefaultState
-          )
+            initialProfile === "fresh"
+              ? createFreshUserState
+              : createDefaultState,
+          ),
         );
       } catch {
         // Ignore corrupt localStorage and keep clean seeded state
@@ -515,16 +539,28 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // A widget window shares the Android WebView storage with the main activity.
+  useEffect(()=>{
+    if(!ANDROID||location.pathname==="/quick")return;
+    const sync=(e:StorageEvent)=>{
+      if(e.key===FRESH_STORAGE_KEY&&e.newValue)setState(parsePersistedState(e.newValue,createFreshUserState));
+    };
+    window.addEventListener("storage",sync);
+    return ()=>window.removeEventListener("storage",sync);
+  },[]);
+
   // Persist to localStorage after initial hydration
   useEffect(() => {
-    if (!hasHydratedRef.current) return;
+    if (!hasHydratedRef.current || location.pathname==="/quick") return;
     try {
       window.localStorage.setItem(
         getStorageKeyForProfile(activeProfileId),
-        JSON.stringify(state)
+        JSON.stringify(state),
       );
     } catch {
-      // Ignore quota errors
+      window.alert(
+        "Storage full. Export a backup before closing Rupiya. Recent changes may not be saved.",
+      );
     }
   }, [state, activeProfileId]);
 
@@ -539,7 +575,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
 
       const existingWarrantyIds = new Set(prev.warranties.map((w) => w.id));
       const freshWarranties = scan.warranties.filter(
-        (w) => !existingWarrantyIds.has(w.id)
+        (w) => !existingWarrantyIds.has(w.id),
       );
 
       const nextConvenienceTaxes = scan.convenienceTax
@@ -550,7 +586,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
                 !(
                   c.platform === scan.convenienceTax?.platform &&
                   c.itemSubtotalInr === scan.convenienceTax?.itemSubtotalInr
-                )
+                ),
             ),
           ]
         : prev.convenienceTaxes;
@@ -558,7 +594,12 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       const existingTxnIds = new Set(prev.transactions.map((t) => t.id));
       const scanTxns: ActivityTransaction[] =
         Array.isArray(scan.transactions) && scan.transactions.length > 0
-          ? scan.transactions.filter((t) => !existingTxnIds.has(t.id))
+          ? scan.transactions
+              .filter((t) => !existingTxnIds.has(t.id))
+              .map((t) => ({
+                ...t,
+                receiptText: scan.rawExtractedPreview?.slice(0, 3000),
+              }))
           : freshLeaks.map((l) => ({
               id: `txn_${l.id}`,
               merchant: l.merchant,
@@ -580,7 +621,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       return {
         ...prev,
         leaks: [...freshLeaks, ...prev.leaks],
-        transactions: [...scanTxns, ...prev.transactions].slice(0, 80),
+        transactions: [...scanTxns, ...prev.transactions],
         warranties: [...freshWarranties, ...prev.warranties],
         convenienceTaxes: nextConvenienceTaxes,
         lastScanResult: scan,
@@ -598,7 +639,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
         onboardingDismissed: true,
       }));
     },
-    []
+    [],
   );
 
   const reopenOnboarding = useCallback(() => {
@@ -621,11 +662,11 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
 
     setState((prev) => {
       const hasTxn = prev.transactions.some(
-        (t) => t.id === event.transaction.id
+        (t) => t.id === event.transaction.id,
       );
       const nextTransactions = hasTxn
         ? prev.transactions
-        : [event.transaction, ...prev.transactions].slice(0, 80);
+        : [event.transaction, ...prev.transactions];
 
       let nextLeaks = prev.leaks;
       if (event.leak && !prev.leaks.some((l) => l.id === event.leak?.id)) {
@@ -644,6 +685,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
   // Global background polling for live ingested SMS / OTP alerts (survives route navigation)
   useEffect(() => {
     let cancelled = false;
+    if(location.pathname==="/quick")return;
     let activeController: AbortController | null = null;
     if (!lastPollRef.current) {
       lastPollRef.current = new Date().toISOString();
@@ -659,13 +701,12 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
         const since = lastPollRef.current;
         const res = await fetch(
           `/api/ingest/sms?since=${encodeURIComponent(since)}`,
-          { cache: "no-store", signal: controller.signal }
+          { cache: "no-store", signal: controller.signal },
         );
         if (!res.ok || cancelled) return;
 
         const data = (await res.json()) as
-          | IngestedSmsEvent[]
-          | { events?: IngestedSmsEvent[] };
+          IngestedSmsEvent[] | { events?: IngestedSmsEvent[] };
         const events = Array.isArray(data)
           ? data
           : Array.isArray(data?.events)
@@ -761,19 +802,21 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
           status,
           recoveredAmountInr:
             status === "recovered"
-              ? (recoveredAmountInr ?? curr.recoveredAmountInr ?? curr.amountInr)
+              ? (recoveredAmountInr ??
+                curr.recoveredAmountInr ??
+                curr.amountInr)
               : (recoveredAmountInr ?? curr.recoveredAmountInr),
         };
         activeRecoveryLeakRef.current = next;
         return next;
       });
     },
-    []
+    [],
   );
 
   const addCooldown = useCallback(
     (
-      item: Omit<CooldownItem, "id" | "lockedAt" | "unlocksAt" | "status">
+      item: Omit<CooldownItem, "id" | "lockedAt" | "unlocksAt" | "status">,
     ): CooldownItem => {
       const nowMs = Date.now();
       const newItem: CooldownItem = {
@@ -789,7 +832,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       }));
       return newItem;
     },
-    []
+    [],
   );
 
   const resolveCooldown = useCallback(
@@ -797,11 +840,11 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         cooldowns: prev.cooldowns.map((item) =>
-          item.id === id ? { ...item, status: resolution } : item
+          item.id === id ? { ...item, status: resolution } : item,
         ),
       }));
     },
-    []
+    [],
   );
 
   const addFirewallEvaluation = useCallback((evalItem: FirewallEvaluation) => {
@@ -875,23 +918,29 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
     setActiveProfileId(nextProfile);
     try {
       window.localStorage.setItem(DEV_PROFILE_KEY, nextProfile);
-      const raw = window.localStorage.getItem(getStorageKeyForProfile(nextProfile));
+      const raw = window.localStorage.getItem(
+        getStorageKeyForProfile(nextProfile),
+      );
       setState(
         parsePersistedState(
           raw,
-          nextProfile === "fresh" ? createFreshUserState : createDefaultState
-        )
+          nextProfile === "fresh" ? createFreshUserState : createDefaultState,
+        ),
       );
     } catch {
       setState(
-        nextProfile === "fresh" ? createFreshUserState() : createDefaultState()
+        nextProfile === "fresh" ? createFreshUserState() : createDefaultState(),
       );
     }
   }, []);
 
   const visibleLeaks = useMemo(
-    () => state.leaks.filter(leak => leak.status !== "open" || hasSupportedAmount(leak)),
-    [state.leaks]
+    () =>
+      state.leaks.filter(
+        (leak) =>
+          leak.corrected || leak.status !== "open" || hasSupportedAmount(leak),
+      ),
+    [state.leaks],
   );
 
   const computed = useMemo(() => {
@@ -902,12 +951,15 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
 
     for (const leak of visibleLeaks) {
       const isActive = leak.status === "open" || leak.status === "disputed";
+      if (leak.status !== "recovered")
+        recoveredFromLeaksInr += leak.recoveredAmountInr ?? 0;
       if (isActive) {
         openLeaksCount += 1;
         if (leak.isRecurringMonthly) {
           totalMonthlyLeaksInr += leak.amountInr;
         } else {
-          totalOneTimeOpenInr += leak.amountInr;
+          totalOneTimeOpenInr +=
+            leak.amountInr - (leak.recoveredAmountInr ?? 0);
         }
       } else if (leak.status === "recovered") {
         recoveredFromLeaksInr += leak.recoveredAmountInr ?? leak.amountInr;
@@ -916,7 +968,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
 
     const rescuedFromCooldownsInr = state.cooldowns.reduce(
       (sum, item) => (item.status === "rescued" ? sum + item.priceInr : sum),
-      0
+      0,
     );
 
     return {
@@ -932,6 +984,20 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<ChupkeSeContextValue>(
     () => ({
+      voiceDraft,setVoiceDraft,
+      editRecords: setState,
+      backup: () =>
+        JSON.stringify(state, (key, value) =>
+          key === "audioDataUrl" ? null : value,
+        ),
+      restore: (raw) => {
+        if (!raw && activeProfileId !== "fresh")
+          window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+        setActiveRecoveryLeak(null);
+        setLiveSmsBanner(null);
+        setState(parsePersistedState(raw, createFreshUserState));
+        setOnboardingForced(false);
+      },
       activeProfileId,
       switchDevProfile,
       resetFreshProfile,
@@ -971,6 +1037,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       activeProfileId,
       switchDevProfile,
       resetFreshProfile,
+      voiceDraft,
       state,
       setLanguage,
       onboardingForced,
@@ -993,7 +1060,7 @@ export function ChupkeSeProvider({ children }: { children: React.ReactNode }) {
       resetDemoData,
       computed,
       visibleLeaks,
-    ]
+    ],
   );
 
   return (

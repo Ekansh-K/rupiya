@@ -6,11 +6,11 @@ import type {
 } from "@/types/chupkese";
 
 export function formatINR(amount: number): string {
-  const rounded = Math.round(amount);
+  const rounded = Math.round(amount*100)/100;
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0, maximumFractionDigits: 2,
   }).format(rounded);
 }
 

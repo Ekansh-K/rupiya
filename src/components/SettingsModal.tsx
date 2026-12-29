@@ -45,7 +45,9 @@ type SettingsSectionId = "appearance" | "general";
 
 const MODAL_SPRING = { type: "spring", stiffness: 380, damping: 32 } as const;
 
+import {Privacy} from "./Privacy";
 interface SettingsModalProps {
+ onTour:()=>void;onSync:()=>void;
   open: boolean;
   onClose: () => void;
 }
@@ -228,7 +230,7 @@ const SCHEME_OPTIONS: readonly {
   { id: "dark", label: "Dark" },
 ];
 
-export function SettingsModal({ open, onClose }: SettingsModalProps) {
+export function SettingsModal({ open, onClose,onTour,onSync }: SettingsModalProps) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const { language, setLanguage, profile, updateProfile, reopenOnboarding } =
@@ -339,6 +341,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
     const parsedTarget = Number(goalTargetDraft.replace(/[^0-9]/g, ""));
 
     updateProfile({
+      incomeSkipped: !(parsedIncome>=5000),
       monthlyIncomeInr:
         Number.isFinite(parsedIncome) && parsedIncome >= 5000
           ? parsedIncome
@@ -636,6 +639,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 ) : (
                   /* General Section: Language + Financial Baseline */
                   <div className="space-y-7 max-w-xl">
+                    <div className="flex flex-wrap gap-2"><button className="soft" onClick={onTour}>Replay app tour</button><button className="soft" onClick={onSync}>SMS & UPI sync</button></div>
+                    <Privacy close={()=>{onClose();router.replace("/")}}/>
                     <section className="space-y-2.5">
                       <h4 className="text-[14px] font-semibold text-[var(--ink-primary)]">
                         Language

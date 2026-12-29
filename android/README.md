@@ -2,7 +2,7 @@
 
 The APK contains the exported Next.js screens, fonts and images. Android WebView serves them from the package. The ledger and preferences live in the app’s own storage, separate from Chrome. Uninstalling the app clears its local data.
 
-The UI works without a laptop. Voice recognition depends on Android’s installed recognizer. Expense processing, Firewall, scans and other API features need internet access to https://rupiya-pi.vercel.app. Keep Sarvam credentials on the server.
+The UI works without a laptop. The widget and dashboard use the same microphone and transcription service. Voice transcription, expense processing, Firewall, scans and other API features need internet access to https://rupiya-pi.vercel.app. Keep Sarvam credentials on the server.
 
 ## Install
 
@@ -19,14 +19,16 @@ To build without installing, run `android\gradlew.bat -p android assembleDebug l
 
 ## Voice expenses
 
-Set Gemini as the phone’s assistant and enable Hey Google and Voice Match. From the unlocked home screen, say “Hey Google, open Rupiya.” Wait for the microphone, then say “I spent 80 rupees on tea.” The Log expense widget and launcher shortcut also start dictation.
+On an unlocked phone with Voice Match enabled, try “Hey Google, open Rupiya.” If the assistant identifies itself to Android, Rupiya opens Expenses. Tap Dictate to start. Otherwise use the Add expense microphone or launcher shortcut. Say “I spent 80 rupees on tea.”
 
-Rupiya opens Family. A clear purchase with one numeric amount that matches the server result saves under Self. Undo removes the entry and restores the note for editing. Multiple amounts, missing amounts and mismatches stay editable. If the network fails, retry from the open form. An external text intent only opens a draft.
+Review the amount, description, category and person in Expenses. Tap Save expense to record it or Cancel to discard it. Voice and external text requests always require confirmation.
+
+In Expenses, tap Add home screen widget and confirm placement in the launcher. The widget starts the same recorder as the dashboard. Speak when the timer starts, then tap Stop and review the draft. Choose Type instead if offline. Saving or cancelling returns to the launcher.
 
 ## Smoke test
 
-1. Open the launcher icon and complete or skip onboarding. Check Home, X-Ray, Firewall and Family.
-2. Launch through Gemini and dictate a sample. Verify the receipt and one feed entry. Tap Undo and check that the draft returns.
+1. Open the launcher icon and complete or skip onboarding. Check Home, Scanner, Firewall and Expenses.
+2. Launch through Gemini and dictate a sample. Confirm the draft and verify one feed entry. Tap Undo and check that the draft returns.
 3. Say “I bought 2 teas for 80 rupees.” Check that the app asks for review. Cancel another dictation and verify that no entry appears.
 4. Save a sample, reopen the app and verify the entry appears once. Test with USB unplugged.
 

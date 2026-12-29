@@ -8,6 +8,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { Voice } from "@/components/Voice";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -27,12 +28,10 @@ import { AppShell } from "@/components/AppShell";
 import { LiftText } from "@/components/LiftText";
 import { useChupkeSe } from "@/lib/store";
 import {
-  DISCUSSION_STYLE_OPTIONS,
   FIREWALL_PERSONAS,
   formatINR,
   formatINRCompact,
   getPersonaConfig,
-  REBUTTAL_STYLE_OPTIONS,
   resolveFirewallPersonaFromPreferences,
 } from "@/lib/finance";
 import {
@@ -42,7 +41,6 @@ import {
   type FirewallTurn,
   type IndianLanguageCode,
 } from "@/types/chupkese";
-
 
 const FOLLOWUP_CHIPS = [
   "I need it for work",
@@ -82,7 +80,7 @@ function getVerdictMeta(verdict: FirewallEvaluation["prism"]["verdict"]) {
 
 function formatRemainingCooldown(
   unlocksAtIso: string,
-  nowMs: number | null
+  nowMs: number | null,
 ): string {
   if (nowMs === null) return "48h left";
   const diffMs = new Date(unlocksAtIso).getTime() - nowMs;
@@ -174,9 +172,9 @@ export default function FirewallPage() {
       profile.preferredPersona ??
       resolveFirewallPersonaFromPreferences(
         profile.discussionStyle,
-        profile.rebuttalStyle
+        profile.rebuttalStyle,
       ),
-    [profile.preferredPersona, profile.discussionStyle, profile.rebuttalStyle]
+    [profile.preferredPersona, profile.discussionStyle, profile.rebuttalStyle],
   );
 
   const [sessionPersonaOverride, setSessionPersonaOverride] =
@@ -184,27 +182,20 @@ export default function FirewallPage() {
   const [showPersonaSwitcher, setShowPersonaSwitcher] = useState(false);
   const selectedPersona = sessionPersonaOverride ?? autoAssignedPersona;
   const activePersonaConfig = getPersonaConfig(selectedPersona);
-  const activeDiscussionMeta =
-    DISCUSSION_STYLE_OPTIONS.find(
-      (opt) => opt.id === (profile.discussionStyle ?? "firm_disapproval")
-    ) ?? DISCUSSION_STYLE_OPTIONS[0];
-  const activeRebuttalMeta =
-    REBUTTAL_STYLE_OPTIONS.find(
-      (opt) => opt.id === (profile.rebuttalStyle ?? "challenge_excuses")
-    ) ?? REBUTTAL_STYLE_OPTIONS[0];
-  const [langOverride, setLangOverride] =
-    useState<IndianLanguageCode | null>(null);
+  const [langOverride, setLangOverride] = useState<IndianLanguageCode | null>(
+    null,
+  );
   const selectedLang = langOverride ?? language;
   const [queryText, setQueryText] = useState("");
   const [selectedEval, setSelectedEval] = useState<FirewallEvaluation | null>(
-    null
+    null,
   );
-  const activeEval = selectedEval ?? firewallHistory[0] ?? null;
+  const activeEval =
+    firewallHistory.find((e) => e.id === selectedEval?.id) ??
+    firewallHistory[0] ??
+    null;
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [parkedEvalIds, setParkedEvalIds] = useState<Record<string, boolean>>(
-    {}
-  );
 
   // Multi-turn follow-up debate state
   const [debateTurns, setDebateTurns] = useState<FirewallTurn[]>([]);
@@ -221,10 +212,10 @@ export default function FirewallPage() {
   // Compact income editor
   const [editingReality, setEditingReality] = useState(false);
   const [draftIncome, setDraftIncome] = useState(
-    String(profile.monthlyIncomeInr)
+    String(profile.monthlyIncomeInr),
   );
   const [draftHours, setDraftHours] = useState(
-    String(profile.monthlyWorkHours)
+    String(profile.monthlyWorkHours),
   );
   const [draftGoalName, setDraftGoalName] = useState(profile.savingsGoalName);
 
@@ -329,7 +320,7 @@ export default function FirewallPage() {
     audio.load();
 
     const ageMs = Date.now() - new Date(activeEval.createdAt).getTime();
-    if (ageMs < 15000) {
+    if (profile.autoplay !== false && ageMs < 15000) {
       const playPromise = audio.play();
       if (playPromise) {
         playPromise
@@ -337,7 +328,7 @@ export default function FirewallPage() {
           .catch(() => setIsPlaying(false));
       }
     }
-  }, [activeEval]);
+  }, [activeEval, profile.autoplay]);
 
   const toggleAudioPlayback = useCallback(() => {
     const audio = audioRef.current;
@@ -374,15 +365,20 @@ export default function FirewallPage() {
 
       playTurnAudio(idx, audioDataUrl);
     },
-    [playingTurnIdx, playTurnAudio]
+    [playingTurnIdx, playTurnAudio],
   );
 
   const evaluateText = useCallback(
     async (
       textToCheck: string,
       personaOverride?: FirewallPersonaId,
-      langParam?: IndianLanguageCode
+      langParam?: IndianLanguageCode,
     ) => {
+      if (profile.incomeSkipped) {
+        setEditingReality(true);
+        setErrorMsg("Add income to check a purchase.");
+        return;
+      }
       const trimmed = textToCheck.trim();
       if (!trimmed) {
         setErrorMsg("Enter an item and price to check.");
@@ -431,7 +427,7 @@ export default function FirewallPage() {
         addFirewallEvaluation(data);
       } catch (err) {
         setErrorMsg(
-          err instanceof Error ? err.message : "Could not check spend."
+          err instanceof Error ? err.message : "Could not check spend.",
         );
       } finally {
         setLoading(false);
@@ -445,11 +441,16 @@ export default function FirewallPage() {
       addFirewallEvaluation,
       stopAllAudio,
       abortInFlightFollowUp,
-    ]
+    ],
   );
 
   const evaluateAudioBlob = useCallback(
     async (blob: Blob) => {
+      if (profile.incomeSkipped) {
+        setEditingReality(true);
+        setErrorMsg("Add income to check a purchase.");
+        return;
+      }
       stopAllAudio();
       abortInFlightFollowUp();
       setLoading(true);
@@ -462,11 +463,14 @@ export default function FirewallPage() {
           "audio",
           new File([blob], `impulse-query.${ext}`, {
             type: blob.type || "audio/webm",
-          })
+          }),
         );
         formData.append("persona", selectedPersona);
         formData.append("language", selectedLang);
-        formData.append("profile", JSON.stringify({ ...profile, familyMembers: undefined }));
+        formData.append(
+          "profile",
+          JSON.stringify({ ...profile, familyMembers: undefined }),
+        );
         formData.append("monthlyLeaksInr", String(totalMonthlyLeaksInr));
 
         const response = await fetch("/api/firewall", {
@@ -494,9 +498,7 @@ export default function FirewallPage() {
         setSelectedEval(data);
         addFirewallEvaluation(data);
       } catch (err) {
-        setErrorMsg(
-          err instanceof Error ? err.message : "Voice check failed."
-        );
+        setErrorMsg(err instanceof Error ? err.message : "Voice check failed.");
       } finally {
         setLoading(false);
       }
@@ -509,7 +511,7 @@ export default function FirewallPage() {
       addFirewallEvaluation,
       stopAllAudio,
       abortInFlightFollowUp,
-    ]
+    ],
   );
 
   const handleUrlQuery = useCallback(
@@ -517,7 +519,7 @@ export default function FirewallPage() {
       setQueryText(combined);
       void evaluateText(combined);
     },
-    [evaluateText]
+    [evaluateText],
   );
 
   const handleFollowUpSubmit = useCallback(
@@ -593,7 +595,7 @@ export default function FirewallPage() {
 
         setDebateTurns((prev) => [...prev, assistantTurn]);
 
-        if (assistantTurn.audioDataUrl) {
+        if (profile.autoplay !== false && assistantTurn.audioDataUrl) {
           playTurnAudio(assistantTurnIdx, assistantTurn.audioDataUrl);
         }
       } catch (err) {
@@ -607,7 +609,7 @@ export default function FirewallPage() {
         setDebateTurns((prev) => prev.slice(0, -1));
         setFollowUpInput(trimmed);
         setFollowUpError(
-          err instanceof Error ? err.message : "Could not send follow-up."
+          err instanceof Error ? err.message : "Could not send follow-up.",
         );
       } finally {
         if (followUpAbortRef.current === controller) {
@@ -624,7 +626,7 @@ export default function FirewallPage() {
       profile,
       totalMonthlyLeaksInr,
       playTurnAudio,
-    ]
+    ],
   );
 
   const stopRecording = useCallback(() => {
@@ -698,14 +700,15 @@ export default function FirewallPage() {
         setRecordSeconds((prev) => prev + 1);
       }, 1000);
     } catch (error) {
-      mediaStreamRef.current?.getTracks().forEach(track => track.stop());
-      setMicError(error instanceof DOMException && error.name === "NotAllowedError"
-        ? "Tap the mic to retry. If there’s no prompt, allow Microphone in app settings."
-        : "Couldn’t start recording. Close other apps using the mic and try again.");
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      setMicError(
+        error instanceof DOMException && error.name === "NotAllowedError"
+          ? "Tap the mic to retry. If there’s no prompt, allow Microphone in app settings."
+          : "Couldn’t start recording. Close other apps using the mic and try again.",
+      );
       setIsRecording(false);
     }
   }, [evaluateAudioBlob, stopAllAudio, abortInFlightFollowUp]);
-
 
   const handleToggleEditReality = () => {
     if (!editingReality) {
@@ -719,11 +722,12 @@ export default function FirewallPage() {
   const handleSaveReality = (e: React.FormEvent) => {
     e.preventDefault();
     updateProfile({
+      incomeSkipped: false,
       monthlyIncomeInr: Math.round(
-        Math.max(10000, Number(draftIncome) || 75000)
+        Math.max(10000, Number(draftIncome) || 75000),
       ),
       monthlyWorkHours: Math.round(
-        Math.max(40, Math.min(350, Number(draftHours) || 176))
+        Math.max(40, Math.min(350, Number(draftHours) || 176)),
       ),
       savingsGoalName: draftGoalName.trim() || "Emergency Fund",
     });
@@ -731,14 +735,15 @@ export default function FirewallPage() {
   };
 
   const handleParkInCooldown = () => {
-    if (!activeEval || parkedEvalIds[activeEval.id]) return;
+    if (!activeEval || cooldowns.some((c) => c.evaluationId === activeEval.id))
+      return;
     addCooldown({
+      evaluationId: activeEval.id,
       itemName: activeEval.itemName,
       priceInr: activeEval.estimatedPriceInr,
       personaUsed: activeEval.persona,
       regretProbability: activeEval.prism.regretProbability,
     });
-    setParkedEvalIds((prev) => ({ ...prev, [activeEval.id]: true }));
   };
 
   const sortedCooldowns = useMemo(() => {
@@ -752,7 +757,7 @@ export default function FirewallPage() {
     : null;
 
   const isAlreadyParked = activeEval
-    ? Boolean(parkedEvalIds[activeEval.id])
+    ? cooldowns.some((c) => c.evaluationId === activeEval.id)
     : false;
 
   const regretPct = activeEval
@@ -780,23 +785,17 @@ export default function FirewallPage() {
           <section aria-label="Firewall voice">
             <div className="rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-3.5 py-2.5 space-y-2.5">
               <div className="flex items-center justify-between gap-2.5">
-                <div className="min-w-0">
+                <Voice persona={selectedPersona} language={selectedLang} />
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-[13px] font-semibold text-[var(--ink-primary)] truncate">
+                    <span className="text-base font-semibold text-[var(--ink-primary)]">
                       {activePersonaConfig.name}
                     </span>
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-well)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] shrink-0">
-                      {sessionPersonaOverride || profile.personaManuallyOverridden
-                        ? "Custom voice"
-                        : "Auto-matched"}
-                    </span>
                   </div>
-                  <p className="mt-0.5 text-[11.5px] text-[var(--ink-muted)] truncate">
-                    {activeDiscussionMeta.shortLabel} ·{" "}
-                    {activeRebuttalMeta.shortLabel}
+                  <p className="text-sm text-[var(--ink-muted)]">
+                    {activePersonaConfig.role}
                   </p>
                 </div>
-
                 <button
                   type="button"
                   onClick={() => setShowPersonaSwitcher((prev) => !prev)}
@@ -834,7 +833,7 @@ export default function FirewallPage() {
                               setSessionPersonaOverride(
                                 persona.id === autoAssignedPersona
                                   ? null
-                                  : persona.id
+                                  : persona.id,
                               );
                             }}
                             className={`relative min-h-[34px] px-2 rounded-full text-[12px] font-medium transition-colors cursor-pointer truncate ${
@@ -891,7 +890,7 @@ export default function FirewallPage() {
                 onClick={handleToggleEditReality}
                 className="h-8 px-2.5 rounded-[8px] bg-black/25 border border-[var(--hero-border)] hover:border-[var(--hero-muted)] text-[12px] text-[var(--hero-ink)] tabular-nums inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <span>Income {formatINRCompact(profile.monthlyIncomeInr)}</span>
+                <span>{profile.incomeSkipped?"Add income":"Income "+formatINRCompact(profile.monthlyIncomeInr)}</span>
                 <span className="text-[var(--hero-muted)]">·</span>
                 <span className="text-[var(--hero-muted)]">
                   {editingReality ? "Close" : "Edit"}

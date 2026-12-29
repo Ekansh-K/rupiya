@@ -1,0 +1,7 @@
+<resources>
+    <style name="RupiyaTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#15392D</item>
+        <item name="android:statusBarColor">#15392D</item>
+        <item name="android:navigationBarColor">#15392D</item>
+    </style>
+</resources>

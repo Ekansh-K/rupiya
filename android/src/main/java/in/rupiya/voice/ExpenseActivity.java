@@ -1,6 +1,13 @@
 package in.rupiya.voice;
 
 import android.Manifest;
+import android.app.KeyguardManager;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.webkit.JavascriptInterface;
+import android.view.WindowManager;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -8,7 +15,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.speech.RecognizerIntent;
 import android.view.View;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -17,21 +23,107 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.Toast;
-import java.util.ArrayList;
 import java.util.Locale;
 
 public class ExpenseActivity extends Activity {
-    private static final int DICTATE = 1, FILE = 2, AUDIO = 3;
+    private static final int FILE = 2, AUDIO = 3;
     private WebView web;
     private ValueCallback<Uri[]> fileResult;
     private PermissionRequest pendingAudio;
-    private boolean listening;
+    private static final int UNLOCK = 4, SAVE = 5;
+    private boolean authenticating, unlocked;
+    private Runnable deferredLaunch;
+    private String export;
+    private final Device device = new Device();
+
+    protected boolean isWidget() { return false; }
+
+    private final class Device {
+        @JavascriptInterface public void pinWidget() {
+            runOnUiThread(() -> {
+                if (!unlocked || isWidget()) return;
+                AppWidgetManager widgets = AppWidgetManager.getInstance(ExpenseActivity.this);
+                if (!widgets.isRequestPinAppWidgetSupported() ||
+                        !widgets.requestPinAppWidget(new ComponentName(ExpenseActivity.this, ExpenseWidget.class), null, null)) {
+                    Toast.makeText(ExpenseActivity.this, "Long press the home screen, then choose Widgets and Rupiya.", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface public void closeWidget(boolean saved) {
+            if (!isWidget()) return;
+            runOnUiThread(() -> {
+                if (saved) Toast.makeText(ExpenseActivity.this, "Expense saved", Toast.LENGTH_SHORT).show();
+                finish();
+            });
+        }
+
+        @JavascriptInterface public boolean locked() { return getSharedPreferences("ExpenseActivity", MODE_PRIVATE).getBoolean("lock", false); }
+        @JavascriptInterface public boolean secure() { return getSharedPreferences("ExpenseActivity", MODE_PRIVATE).getBoolean("secure", false); }
+        @JavascriptInterface public boolean setPrivacy(boolean lock, boolean secure) {
+            if (lock && !getSystemService(KeyguardManager.class).isDeviceSecure()) return false;
+            getSharedPreferences("ExpenseActivity", MODE_PRIVATE).edit().putBoolean("lock", lock).putBoolean("secure", secure).apply();
+            runOnUiThread(() -> {
+                if (unlocked) applyPrivacy();
+            });
+            return true;
+        }
+        @JavascriptInterface public void save(String data, boolean csv) {
+            runOnUiThread(() -> {
+                if (!unlocked || export != null) return;
+                export = data;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType(csv ? "text/csv" : "application/json")
+                        .putExtra(Intent.EXTRA_TITLE, csv ? "expenses.csv" : "rupiya.json"), SAVE);
+                } catch (ActivityNotFoundException e) {
+                    export = null;
+                    Toast.makeText(ExpenseActivity.this, "No file picker available", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+    }
+
+    private void applyPrivacy() {
+        if (device.secure() || device.locked()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    @Override protected void onStop() {
+        if (device.locked()) {
+            unlocked = false;
+            web.setVisibility(View.INVISIBLE);
+            web.onPause();
+        }
+        super.onStop();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (authenticating || isFinishing()) return;
+        if (!unlocked && device.locked()) {
+            Intent prompt = getSystemService(KeyguardManager.class)
+                .createConfirmDeviceCredentialIntent("Unlock Rupiya", null);
+            if (prompt == null) { finish(); return; }
+            authenticating = true;
+            startActivityForResult(prompt, UNLOCK);
+            return;
+        }
+        unlocked = true;
+        web.onResume();
+        web.setVisibility(View.VISIBLE);
+        if (deferredLaunch != null) {
+            Runnable task = deferredLaunch;
+            deferredLaunch = null;
+            task.run();
+        }
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xffdad7cd);
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
+        if (!isWidget()) root.setOnApplyWindowInsetsListener((v, insets) -> {
             v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             return insets.consumeSystemWindowInsets();
@@ -41,13 +133,16 @@ public class ExpenseActivity extends Activity {
         getWindow().setStatusBarColor(0xffdad7cd);
         getWindow().setNavigationBarColor(0xffdad7cd);
         web = new WebView(this);
-        web.setBackgroundColor(0xffdad7cd);
+        web.setBackgroundColor(isWidget() ? 0xffdad7cd : 0xff15392d);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        applyPrivacy();
+        web.setVisibility(View.INVISIBLE);
+        web.addJavascriptInterface(device, "RupiyaDevice");
         web.setWebViewClient(new BundledUi(this));
         web.setWebChromeClient(new Chrome());
         root.addView(web);
@@ -55,72 +150,76 @@ public class ExpenseActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
         }
-        if (state != null) {
-            listening = state.getBoolean("listening");
-            web.loadUrl(BundledUi.ORIGIN + state.getString("route", "/"));
-        } else {
-            web.loadUrl(BundledUi.ORIGIN + "/");
-            launch(getIntent());
+        if (isWidget()) {
+            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+            getWindow().setLayout(Math.min(dm.widthPixels - (int)(20*dm.density), (int)(440*dm.density)),
+                    Math.min((int)(dm.heightPixels*0.87), (int)(460*dm.density)));
         }
+        if (state == null) deferredLaunch = () -> launch(getIntent());
+        else deferredLaunch = () ->
+                web.loadUrl(BundledUi.ORIGIN + state.getString("route", isWidget() ? "/quick" : "/"));
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        launch(intent);
+        if (unlocked) launch(intent);
+        else deferredLaunch = () -> launch(intent);
     }
 
     private void launch(Intent intent) {
-        if (listening || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
-        if (Intent.ACTION_MAIN.equals(intent.getAction())) {
-            Uri ref = getReferrer();
-            boolean assistant = ref != null && ("com.google.android.googlequicksearchbox".equals(ref.getHost())
-                    || "com.google.android.apps.bard".equals(ref.getHost()));
-            if (!assistant && (intent.getFlags() & Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED) != 0) return;
-        } else {
-            String draft = intent.getStringExtra("expense");
-            if (draft != null && !draft.trim().isEmpty()) {
-                showExpense(draft.trim(), false);
-                return;
-            }
+        boolean fromHistory = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        String draft = intent.getStringExtra("expense");
+        if (!fromHistory && draft != null && !draft.trim().isEmpty()) {
+            showExpense(draft.trim());
+            return;
         }
-        Intent speech = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-                .putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.prompt));
-        try {
-            listening = true;
-            startActivityForResult(speech, DICTATE);
-        } catch (ActivityNotFoundException | SecurityException unavailable) {
-            listening = false;
-            Toast.makeText(this, "Voice input unavailable. Enter your expense below.", Toast.LENGTH_LONG).show();
-            showExpense("", false);
+        Uri ref = getReferrer();
+        boolean assistant = ref != null && ("com.google.android.googlequicksearchbox".equals(ref.getHost())
+                || "com.google.android.apps.bard".equals(ref.getHost()));
+        boolean dictate = isWidget() || assistant || intent.hasExtra("feature") || Intent.ACTION_VIEW.equals(intent.getAction());
+        if (fromHistory || !dictate) {
+            if (web.getUrl() == null) web.loadUrl(BundledUi.ORIGIN + "/");
+            return;
         }
+        // Only the private widget tap can start recording. Exported intents require a mic tap.
+        web.loadUrl(BundledUi.ORIGIN + (isWidget() ? "/quick#record" : "/family#speak"));
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == UNLOCK) {
+            authenticating = false;
+            unlocked = result == RESULT_OK;
+            if (!unlocked) finish();
+            return;
+        }
+        if (request == SAVE) {
+            if (result == RESULT_OK && export != null && data != null && data.getData() != null) {
+                try (OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) {
+                    if (out == null) throw new java.io.IOException();
+                    out.write(export.getBytes(StandardCharsets.UTF_8));
+                } catch (Exception e) {
+                    Toast.makeText(this, "Could not save file", Toast.LENGTH_LONG).show();
+                }
+            }
+            export = null;
+            return;
+        }
         if (request == FILE && fileResult != null) {
             fileResult.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
             fileResult = null;
         }
-        if (request != DICTATE) return;
-        listening = false;
-        if (result == RESULT_CANCELED) return;
-        ArrayList<String> words = result == RESULT_OK && data != null
-                ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
-        String text = words == null || words.isEmpty() || words.get(0) == null ? "" : words.get(0).trim();
-        if (text.isEmpty()) Toast.makeText(this, "No speech detected. Try Dictate again.", Toast.LENGTH_LONG).show();
-        showExpense(text, !text.isEmpty());
     }
 
-    private void showExpense(String text, boolean spoken) {
+    private void showExpense(String text) {
         if (text.length() > 1200) {
             Toast.makeText(this, "Enter a shorter expense.", Toast.LENGTH_LONG).show();
             text = "";
         }
-        web.loadUrl(BundledUi.ORIGIN + "/family#expense=" + Uri.encode(text)
-                + "&lang=" + Locale.getDefault().getLanguage() + (spoken ? "&spoken=1" : ""));
+        String path = "/family#expense=" + Uri.encode(text)
+                + "&lang=" + Locale.getDefault().getLanguage();
+        web.loadUrl(BundledUi.ORIGIN + path);
     }
 
     private class Chrome extends WebChromeClient {
@@ -177,7 +276,8 @@ public class ExpenseActivity extends Activity {
     }
 
     private void back() {
-        if (web.canGoBack()) web.goBack();
+        if (isWidget()) finish();
+        else if (web.canGoBack()) web.goBack();
         else if (!moveTaskToBack(true)) finish();
     }
 
@@ -185,7 +285,6 @@ public class ExpenseActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        state.putBoolean("listening", listening);
         if (web.getUrl() != null) state.putString("route", Uri.parse(web.getUrl()).getPath());
     }
 

@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 const steps = [
-  ["/", "Dashboard", "Review purchases here. Tap a flagged charge to see why it came up, then choose Recover if you want to dispute it."],
+  ["/", "Home", "Review flagged charges here. Tap Check spend for monthly totals and your full history."],
   ["/xray", "Expense Scanner", "Upload a bill or paste a payment message. Check the flagged amounts against your receipt."],
   ["/firewall", "Firewall", "Before you buy, say or type what you want and the price. See how much work time it costs, or put it on hold for 48 hours."],
-  ["/family", "Family", "Log an expense for yourself or tap Add member to track someone else’s spending. Play the weekly recap here."],
+  ["/family", "Expenses", "Log personal expenses or choose Family to add members. See the activity feed and listen to your weekly recap."],
 ];
 
 export function AppTour({ onClose }: { onClose: () => void }) {

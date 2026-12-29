@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <application android:label="Rupiya" android:icon="@drawable/rupiya"
         android:allowBackup="false" android:usesCleartextTraffic="false"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/RupiyaTheme">
         <activity android:name=".ExpenseActivity" android:exported="true"
             android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
@@ -14,6 +14,10 @@
             </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
+        <activity android:name=".WidgetActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar"
+            android:taskAffinity="in.rupiya.voice.quick" android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
         <receiver android:name=".ExpenseWidget" android:exported="false" android:label="@string/log_expense">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

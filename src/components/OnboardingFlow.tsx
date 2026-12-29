@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { getUiText } from "@/lib/i18n";
+import { Voice } from "./Voice";
 import {
   ArrowLeft,
   ArrowRight,
@@ -92,35 +94,47 @@ function getActionBadgeClasses(accent: ActionDestination["accent"]): string {
   }
 }
 
-export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) => void }) {
+export function OnboardingFlow({
+  onFinish,
+}: {
+  onFinish: (href: string | null) => void;
+}) {
   const reduceMotion = useReducedMotion();
-  const { language, setLanguage, profile, completeOnboarding } = useChupkeSe();
+  const {
+    language,
+    setLanguage,
+    profile,
+    onboardingDismissed,
+    completeOnboarding,
+  } = useChupkeSe();
 
   const [step, setStep] = useState<OnboardingStep>(1);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const [skip, setSkip] = useState(profile.incomeSkipped ?? false);
+  const [family, setFamily] = useState(profile.familyMode ?? false);
   const [selectedIncome, setSelectedIncome] = useState<number>(
-    profile.monthlyIncomeInr || 75000
+    profile.monthlyIncomeInr || 75000,
   );
   const [customIncomeInput, setCustomIncomeInput] = useState<string>("");
   const [selectedGoal, setSelectedGoal] = useState<string>(
     GOAL_PRESETS.includes(
-      profile.savingsGoalName as (typeof GOAL_PRESETS)[number]
+      profile.savingsGoalName as (typeof GOAL_PRESETS)[number],
     )
       ? profile.savingsGoalName
-      : "Emergency Fund"
+      : "Emergency Fund",
   );
   const [discussionStyle, setDiscussionStyle] =
     useState<FirewallDiscussionStyle>(
-      profile.discussionStyle ?? "firm_disapproval"
+      profile.discussionStyle ?? "firm_disapproval",
     );
   const [rebuttalStyle, setRebuttalStyle] = useState<FirewallRebuttalStyle>(
-    profile.rebuttalStyle ?? "challenge_excuses"
+    profile.rebuttalStyle ?? "challenge_excuses",
   );
   const [manualPersonaOverride, setManualPersonaOverride] =
     useState<FirewallPersonaId | null>(
       profile.personaManuallyOverridden && profile.preferredPersona
         ? profile.preferredPersona
-        : null
+        : null,
     );
   const effectivePersona = manualPersonaOverride ?? "indian_papa";
   const matchedPersonaConfig = getPersonaConfig(effectivePersona);
@@ -140,7 +154,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) =
   const sampleWorkHours = calcWorkHours(
     SAMPLE_SPEND_INR,
     effectiveIncome,
-    profile.monthlyWorkHours
+    profile.monthlyWorkHours,
   );
 
   const activeLang =
@@ -153,7 +167,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) =
   };
 
   const handleCustomIncomeChange = (
-    event: React.ChangeEvent<HTMLInputElement>
+    event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const digitsOnly = event.target.value.replace(/[^\d]/g, "").slice(0, 8);
     setCustomIncomeInput(digitsOnly);
@@ -170,7 +184,9 @@ export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) =
 
   const handleFinishAction = (href: string | null) => {
     completeOnboarding({
-      monthlyIncomeInr: effectiveIncome,
+      familyMode: family,
+      incomeSkipped: skip,
+      monthlyIncomeInr: skip ? 0 : effectiveIncome,
       savingsGoalName: selectedGoal,
       discussionStyle,
       rebuttalStyle,
@@ -211,7 +227,14 @@ export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) =
           <ThemeToggle />
           <button
             type="button"
-            onClick={() => completeOnboarding()}
+            onClick={() => {
+              completeOnboarding(
+                !onboardingDismissed
+                  ? { incomeSkipped: true, monthlyIncomeInr: 0 }
+                  : {},
+              );
+              onFinish("/");
+            }}
             className="h-9 px-3 rounded-full text-[13px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
           >
             Skip
@@ -356,94 +379,124 @@ export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) =
               </h1>
 
               <div className="mt-6 space-y-5">
-                {/* Monthly Income */}
-                <div className="space-y-2.5">
-                  <div className="text-[12.5px] font-semibold text-[var(--ink-secondary)]">
-                    Monthly Income
-                  </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[false, true].map((mode) => (
+                    <button
+                      key={String(mode)}
+                      className={mode === family ? "solid" : "soft"}
+                      aria-pressed={mode === family}
+                      onClick={() => setFamily(mode)}
+                    >
+                      {getUiText(language, mode ? "family" : "personal")}
+                    </button>
+                  ))}
+                </div>
+                <label className="block text-sm">
+                  <input
+                    type="checkbox"
+                    checked={skip}
+                    onChange={(e) => setSkip(e.target.checked)}
+                  />{" "}
+                  Add income later. Firewall uses it to estimate work hours.
+                </label>
+                {!skip && (
+                  <>
+                    <div className="space-y-2.5">
+                      <div className="text-[12.5px] font-semibold text-[var(--ink-secondary)]">
+                        Monthly Income
+                      </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {INCOME_PRESETS.map((chip) => {
-                      const active =
-                        !isUsingCustomIncome && selectedIncome === chip.value;
-                      return (
-                        <motion.button
-                          key={chip.value}
-                          type="button"
-                          aria-pressed={active}
-                          whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-                          onClick={() => handleSelectIncomePreset(chip.value)}
-                          className={`h-11 rounded-[12px] border px-3 text-[13.5px] font-semibold tabular-nums cursor-pointer ${
-                            active
-                              ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                              : "btn-lift btn-lift-surface bg-[var(--bg-surface)] text-[var(--ink-primary)] border-[var(--border-hairline)]"
-                          }`}
-                        >
-                          <span>{chip.label}</span>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {INCOME_PRESETS.map((chip) => {
+                          const active =
+                            !isUsingCustomIncome &&
+                            selectedIncome === chip.value;
+                          return (
+                            <motion.button
+                              key={chip.value}
+                              type="button"
+                              aria-pressed={active}
+                              whileTap={
+                                reduceMotion ? undefined : { scale: 0.97 }
+                              }
+                              onClick={() =>
+                                handleSelectIncomePreset(chip.value)
+                              }
+                              className={`h-11 rounded-[12px] border px-3 text-[13.5px] font-semibold tabular-nums cursor-pointer ${
+                                active
+                                  ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                                  : "btn-lift btn-lift-surface bg-[var(--bg-surface)] text-[var(--ink-primary)] border-[var(--border-hairline)]"
+                              }`}
+                            >
+                              <span>{chip.label}</span>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
 
-                  <label className="flex items-center gap-2 h-11 rounded-[12px] border border-[var(--border-hairline)] focus-within:border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 transition-colors">
-                    <span className="text-[14px] font-semibold text-[var(--ink-muted)] select-none">
-                      ₹
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      aria-label="Custom monthly income in rupees"
-                      value={customIncomeInput}
-                      onChange={handleCustomIncomeChange}
-                      placeholder="Custom monthly amount (optional)"
-                      className="w-full bg-transparent text-[14px] font-medium tabular-nums text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-                    />
-                    {isUsingCustomIncome && (
-                      <span className="text-[11.5px] font-medium text-[var(--safe)] shrink-0">
-                        Active
+                      <label className="flex items-center gap-2 h-11 rounded-[12px] border border-[var(--border-hairline)] focus-within:border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 transition-colors">
+                        <span className="text-[14px] font-semibold text-[var(--ink-muted)] select-none">
+                          ₹
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          aria-label="Custom monthly income in rupees"
+                          value={customIncomeInput}
+                          onChange={handleCustomIncomeChange}
+                          placeholder="Custom monthly amount (optional)"
+                          className="w-full bg-transparent text-[14px] font-medium tabular-nums text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                        />
+                        {isUsingCustomIncome && (
+                          <span className="text-[11.5px] font-medium text-[var(--safe)] shrink-0">
+                            Active
+                          </span>
+                        )}
+                      </label>
+                    </div>
+
+                    {/* Primary Goal */}
+                    <div className="space-y-2.5">
+                      <div className="text-[12.5px] font-semibold text-[var(--ink-secondary)]">
+                        Primary Goal
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {GOAL_PRESETS.map((goal) => {
+                          const active = selectedGoal === goal;
+                          return (
+                            <motion.button
+                              key={goal}
+                              type="button"
+                              aria-pressed={active}
+                              whileTap={
+                                reduceMotion ? undefined : { scale: 0.97 }
+                              }
+                              onClick={() => setSelectedGoal(goal)}
+                              className={`h-11 rounded-[12px] border px-3 text-[13px] font-semibold cursor-pointer ${
+                                active
+                                  ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                                  : "btn-lift btn-lift-surface bg-[var(--bg-surface)] text-[var(--ink-primary)] border-[var(--border-hairline)]"
+                              }`}
+                            >
+                              <span>{goal}</span>
+                            </motion.button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Live 1-line Feedback Pill */}
+                    <div className="rounded-[12px] bg-[var(--safe-bg)] border border-[var(--safe-border)] px-3.5 py-2.5 flex items-center gap-2.5 text-[12.5px] sm:text-[13px] text-[var(--safe)] font-medium tabular-nums">
+                      <Clock className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+                      <span>
+                        At {formatINR(effectiveIncome)}/mo, a{" "}
+                        {formatINR(SAMPLE_SPEND_INR)} spend = {sampleWorkHours}{" "}
+                        hours of work
                       </span>
-                    )}
-                  </label>
-                </div>
-
-                {/* Primary Goal */}
-                <div className="space-y-2.5">
-                  <div className="text-[12.5px] font-semibold text-[var(--ink-secondary)]">
-                    Primary Goal
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {GOAL_PRESETS.map((goal) => {
-                      const active = selectedGoal === goal;
-                      return (
-                        <motion.button
-                          key={goal}
-                          type="button"
-                          aria-pressed={active}
-                          whileTap={reduceMotion ? undefined : { scale: 0.97 }}
-                          onClick={() => setSelectedGoal(goal)}
-                          className={`h-11 rounded-[12px] border px-3 text-[13px] font-semibold cursor-pointer ${
-                            active
-                              ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                              : "btn-lift btn-lift-surface bg-[var(--bg-surface)] text-[var(--ink-primary)] border-[var(--border-hairline)]"
-                          }`}
-                        >
-                          <span>{goal}</span>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Live 1-line Feedback Pill */}
-                <div className="rounded-[12px] bg-[var(--safe-bg)] border border-[var(--safe-border)] px-3.5 py-2.5 flex items-center gap-2.5 text-[12.5px] sm:text-[13px] text-[var(--safe)] font-medium tabular-nums">
-                  <Clock className="h-4 w-4 shrink-0" strokeWidth={1.85} />
-                  <span>
-                    At {formatINR(effectiveIncome)}/mo, a{" "}
-                    {formatINR(SAMPLE_SPEND_INR)} spend = {sampleWorkHours}{" "}
-                    hours of work
-                  </span>
-                </div>
+                    </div>
+                  </>
+                )}
               </div>
             </motion.section>
           )}
@@ -564,13 +617,26 @@ export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) =
                 </div>
 
                 <fieldset className="space-y-2">
-                  <legend className="mb-2 text-sm font-semibold">Who should talk you through a purchase?</legend>
-                  {FIREWALL_PERSONAS.map(persona => (
-                    <label key={persona.id} className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] p-3 text-sm has-checked:bg-[var(--bg-well)]">
-                      <input type="radio" name="persona" checked={manualPersonaOverride === persona.id}
-                        onChange={() => setManualPersonaOverride(persona.id)} />
-                      <span><strong>{persona.name}</strong> · {persona.role}</span>
-                    </label>
+                  <legend className="mb-2 text-sm font-semibold">
+                    Who should talk you through a purchase?
+                  </legend>
+                  {FIREWALL_PERSONAS.map((persona) => (
+                    <div
+                      key={persona.id}
+                      className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] p-3 text-sm has-checked:bg-[var(--bg-well)]"
+                    >
+                      <input
+                        id={persona.id}
+                        type="radio"
+                        name="persona"
+                        checked={manualPersonaOverride === persona.id}
+                        onChange={() => setManualPersonaOverride(persona.id)}
+                      />
+                      <Voice persona={persona.id} language={language} />
+                      <label htmlFor={persona.id}>
+                        <strong>{persona.name}</strong> · {persona.role}
+                      </label>
+                    </div>
                   ))}
                 </fieldset>
               </div>
@@ -602,12 +668,17 @@ export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) =
                 <div className="mt-4 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-white/10 border border-[var(--hero-border)] px-3.5 py-1.5 text-[12.5px] font-medium text-[var(--hero-muted)] tabular-nums">
                   <span>{activeLang.nativeName}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{formatINR(effectiveIncome)}/mo</span>
+                  <span>
+                    {skip
+                      ? "Income not set"
+                      : formatINR(effectiveIncome) + "/mo"}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <span>{selectedGoal}</span>
                   <span aria-hidden="true">·</span>
                   <span>
-                    {matchedPersonaConfig.name} ({activeDiscussionOption.shortLabel})
+                    {matchedPersonaConfig.name} (
+                    {activeDiscussionOption.shortLabel})
                   </span>
                 </div>
               </div>
@@ -627,10 +698,13 @@ export function OnboardingFlow({ onFinish }: { onFinish: (href: string | null) =
                       <div className="flex items-center gap-3.5 min-w-0">
                         <span
                           className={`h-10 w-10 rounded-[12px] border inline-flex items-center justify-center shrink-0 ${getActionBadgeClasses(
-                            card.accent
+                            card.accent,
                           )}`}
                         >
-                          <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                          <Icon
+                            className="h-[18px] w-[18px]"
+                            strokeWidth={1.8}
+                          />
                         </span>
                         <div className="min-w-0">
                           <div className="text-[14.5px] font-semibold leading-snug">

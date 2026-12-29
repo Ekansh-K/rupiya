@@ -1,5 +1,7 @@
 "use client";
 
+import { useExpenseRecorder } from "@/components/useExpenseRecorder";
+import { day } from "@/lib/ledger";
 import { useRouter } from "next/navigation";
 import { AppTour } from "@/components/AppTour";
 import { LeakDetails, ReturnDetails } from "@/components/ScanDetails";
@@ -13,7 +15,9 @@ import {
   Languages,
   Loader2,
   ScanLine,
-  ShieldAlert,
+  Mic,
+  Square,
+  ChartNoAxesColumn,
   ShieldCheck,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -22,11 +26,7 @@ import { LiftText } from "@/components/LiftText";
 import { OnboardingFlow } from "@/components/OnboardingFlow";
 import { useChupkeSe } from "@/lib/store";
 import { getUiText } from "@/lib/i18n";
-import {
-  formatINR,
-  formatINRCompact,
-  LEAK_CATEGORY_META,
-} from "@/lib/finance";
+import { formatINR, formatINRCompact, LEAK_CATEGORY_META } from "@/lib/finance";
 import {
   SUPPORTED_LANGUAGES,
   type ActivityTransaction,
@@ -49,7 +49,7 @@ function getCategoryBadgeClasses(tone: "danger" | "warn" | "prism"): string {
 }
 
 function getPaymentRailBadgeClasses(
-  rail: ActivityTransaction["paymentRail"]
+  rail: ActivityTransaction["paymentRail"],
 ): string {
   switch (rail) {
     case "UPI AutoPay":
@@ -61,10 +61,10 @@ function getPaymentRailBadgeClasses(
   }
 }
 
-
 export default function OverviewPage() {
   const {
     language,
+    setVoiceDraft,
     leaks,
     transactions,
     onboardingDismissed,
@@ -73,13 +73,24 @@ export default function OverviewPage() {
     cooldowns,
     resolveCooldown,
     openRecoveryDrawer,
-    totalMonthlyLeaksInr, totalOneTimeOpenInr,
+    totalMonthlyLeaksInr,
+    totalOneTimeOpenInr,
     tenYearSipLostInr,
     recoveredFromLeaksInr,
     rescuedFromCooldownsInr,
   } = useChupkeSe();
 
   const router = useRouter();
+  const recorder = useExpenseRecorder(language, "Self", (entry) => {
+    setVoiceDraft(entry);
+    router.push("/family");
+  });
+  const today = day();
+  const monthLabel = new Date(today).toLocaleDateString(language, {
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
   const [tourDestination, setTourDestination] = useState<string | null>(null);
   const isEn = language === "en-IN";
   const [mainTab, setMainTab] = useState<MainTab>("leaks");
@@ -118,17 +129,17 @@ export default function OverviewPage() {
 
   const filteredLeaks = useMemo(
     () => leaks.filter((leak) => leak.status === filter),
-    [leaks, filter]
+    [leaks, filter],
   );
 
   const coolingItems = useMemo(
     () => cooldowns.filter((item) => item.status === "cooling"),
-    [cooldowns]
+    [cooldowns],
   );
 
   const leakBreakdown = useMemo(() => {
     const activeLeaks = leaks.filter(
-      (l) => l.status === "open" || l.status === "disputed"
+      (l) => l.status === "open" || l.status === "disputed",
     );
     let autopay = 0;
     let overcharges = 0;
@@ -207,7 +218,8 @@ export default function OverviewPage() {
         : [];
 
       const entries = targetLeaks.map(
-        (leak, idx) => [leak.id, (translations[idx] || leak.title).trim()] as const
+        (leak, idx) =>
+          [leak.id, (translations[idx] || leak.title).trim()] as const,
       );
 
       setTranslatedByLang((prev) => ({
@@ -243,98 +255,84 @@ export default function OverviewPage() {
   ];
 
   if (showOnboarding) {
-    return <OnboardingFlow onFinish={href => {
-      if (!onboardingDismissed && !onboardingForced) setTourDestination(href ?? "/");
-      else if (href) router.push(href);
-    }} />;
+    return (
+      <OnboardingFlow
+        onFinish={(href) => {
+          if (!onboardingDismissed && !onboardingForced)
+            setTourDestination(href ?? "/");
+          else if (href) router.push(href);
+        }}
+      />
+    );
   }
 
   return (
     <AppShell title={isEn ? "Dashboard" : getUiText(language, "navOverview")}>
-      {tourDestination && <AppTour onClose={() => {
-        setTourDestination(null);
-        if (tourDestination !== "/") router.push(tourDestination);
-      }} />}
-      {/* Top Row: Dark Forest Hero Card + Split Recoveries/Skipped Card */}
-      <section
-        aria-label="Summary"
-        className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch"
-      >
-        {/* Left: Dark Forest Hero Card with Engraved ₹ Watermark */}
-        <div className="lg:col-span-8 forest-dark-card p-5 sm:p-6 flex flex-col justify-between">
-          <div>
-            <div className="text-[12px] font-medium text-[var(--hero-muted)]">
-              {isEn
-                ? "Monthly charges to review"
-                : getUiText(language, "kpiMonthlyLeaks")}
-            </div>
-
-            <div className="mt-2 flex items-baseline gap-1.5">
-              <span className="font-display tabular-nums text-[38px] sm:text-[46px] font-semibold tracking-[-0.03em] text-[var(--hero-ink)] leading-none">
-                {formatINR(totalMonthlyLeaksInr)}
-              </span>
-              <span className="text-[15px] font-medium text-[var(--hero-muted)]">
-                /mo
-              </span>
-            </div>
+      {tourDestination && (
+        <AppTour
+          onClose={() => {
+            setTourDestination(null);
+            if (tourDestination !== "/") router.push(tourDestination);
+          }}
+        />
+      )}
+      {/* Monthly review and quick actions */}
+      <section aria-label="Summary" className="grid grid-cols-1 gap-4">
+        {/* Recurring charges still active this month */}
+        <div className="forest-dark-card px-5 py-4 sm:px-6 sm:py-5">
+          <div className="text-[12px] font-medium text-[var(--hero-muted)]">
+            {isEn
+              ? "Monthly charges to review"
+              : getUiText(language, "kpiMonthlyLeaks")}
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            {counts.open > 0 ? (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.98 }}
-                onClick={() => {
-                  setMainTab("leaks");
-                  setFilter("open");
-                  document.getElementById("purchases")?.scrollIntoView({ block: "start" });
-                }}
-                className="btn-lift btn-lift-hero-solid h-9.5 px-4 rounded-[10px] bg-[var(--hero-ink)] text-[var(--hero-to)] text-[13px] font-semibold inline-flex items-center cursor-pointer max-w-full"
-              >
-                <LiftText>
-                  <span className="truncate">
-                    Review purchases
-                  </span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                </LiftText>
-              </motion.button>
-            ) : (
-              <motion.div whileTap={{ scale: 0.98 }}>
-                <Link
-                  href="/xray"
-                  className="btn-lift btn-lift-hero-solid h-9.5 px-4 rounded-[10px] bg-[var(--hero-ink)] text-[var(--hero-to)] text-[13px] font-semibold inline-flex items-center"
-                >
-                  <LiftText>
-                    <ScanLine className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    <span>
-                      {isEn ? "Scan bill" : getUiText(language, "ctaScanShort")}
-                    </span>
-                  </LiftText>
-                </Link>
-              </motion.div>
-            )}
-
-            <motion.div whileTap={{ scale: 0.98 }}>
-              <Link
-                href="/firewall"
-                className="btn-lift btn-lift-hero-ghost h-9.5 px-4 rounded-[10px] bg-white/10 border border-[var(--hero-border)] text-[var(--hero-ink)] text-[13px] font-medium inline-flex items-center"
-              >
-                <LiftText>
-                  <ShieldAlert
-                    className="btn-lift-sub h-3.5 w-3.5 text-[var(--hero-muted)]"
-                    strokeWidth={1.7}
-                  />
-                  <span>
-                    {isEn ? "Check spend" : getUiText(language, "navFirewall")}
-                  </span>
-                </LiftText>
-              </Link>
-            </motion.div>
+          <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="font-display tabular-nums text-[38px] sm:text-[46px] font-semibold tracking-[-0.03em] text-[var(--hero-ink)] leading-none">
+              {formatINR(totalMonthlyLeaksInr)}
+            </span>
+            <span className="text-[15px] font-medium text-[var(--hero-muted)]">
+              {monthLabel}
+            </span>
+          </div>
+          <div className="quick">
+            <button
+              type="button"
+              data-recording={recorder.recording}
+              disabled={recorder.busy}
+              onClick={recorder.toggle}
+              aria-label={
+                recorder.recording ? "Stop recording" : "Dictate expense"
+              }
+            >
+              {recorder.recording ? <Square fill="currentColor" /> : <Mic />}
+              <span aria-live="polite">
+                {recorder.recording
+                  ? "Stop · " + recorder.seconds + "s"
+                  : recorder.busy
+                    ? "Processing…"
+                    : getUiText(language, "add")}
+              </span>
+            </button>
+            <Link href="/xray">
+              <ScanLine />
+              {getUiText(language, "ctaScanBill")}
+            </Link>
+            <Link href="/spending">
+              <ChartNoAxesColumn />
+              {getUiText(language, "ctaOpenFirewall")}
+            </Link>
           </div>
         </div>
-
-        {/* Right: Split Outcomes Card (Recorded Recoveries + Purchases Skipped) */}
-        <div className="lg:col-span-4 editorial-card p-5 flex flex-col justify-between">
+        {recorder.error && (
+          <p role="alert" className="text-sm">
+            {recorder.error}{" "}
+            <Link className="underline" href="/family#entry">
+              Type expense
+            </Link>
+          </p>
+        )}
+        {/* Recorded recoveries and skipped purchases */}
+        <div className="editorial-card p-5 flex flex-col justify-between">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[12px] font-medium text-[var(--ink-muted)]">
@@ -373,7 +371,10 @@ export default function OverviewPage() {
       {/* Main Content Grid */}
       <section className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Active Leaks & Activity Card */}
-          <div id="purchases" className="scroll-mt-24 lg:col-span-8 editorial-card overflow-hidden">
+        <div
+          id="purchases"
+          className="scroll-mt-24 lg:col-span-8 editorial-card overflow-hidden"
+        >
           <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
             {/* Leaks | Activity Segmented Toggle */}
             <div
@@ -535,7 +536,7 @@ export default function OverviewPage() {
                           </span>
                           <span
                             className={`inline-flex items-center rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium shrink-0 ${getCategoryBadgeClasses(
-                              meta.tone
+                              meta.tone,
                             )}`}
                           >
                             {meta.shortLabel}
@@ -579,7 +580,10 @@ export default function OverviewPage() {
                                   ? "Recover"
                                   : getUiText(language, "ctaRecover")}
                               </span>
-                              <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
+                              <ArrowRight
+                                className="h-3 w-3"
+                                strokeWidth={1.8}
+                              />
                             </LiftText>
                           </motion.button>
                         </div>
@@ -619,7 +623,7 @@ export default function OverviewPage() {
                       </span>
                       <span
                         className={`inline-flex items-center rounded-[6px] border px-1.5 py-0.5 text-[11px] font-medium shrink-0 ${getPaymentRailBadgeClasses(
-                          txn.paymentRail
+                          txn.paymentRail,
                         )}`}
                       >
                         {txn.paymentRail}
@@ -628,7 +632,8 @@ export default function OverviewPage() {
 
                     <span
                       className={`tabular-nums text-[14px] font-semibold shrink-0 ${
-                        txn.isLeak && leaks.some(leak => leak.id === txn.leakId)
+                        txn.isLeak &&
+                        leaks.some((leak) => leak.id === txn.leakId)
                           ? "text-[var(--danger)]"
                           : "text-[var(--ink-primary)]"
                       }`}
@@ -645,17 +650,24 @@ export default function OverviewPage() {
                       <span className="truncate">{txn.category}</span>
                     </div>
 
-                      {txn.isLeak && leaks.filter(leak => leak.id === txn.leakId).map(leak => (
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                          key={leak.id} onClick={() => openRecoveryDrawer(leak)}
-                        className="btn-lift btn-lift-danger shrink-0 inline-flex items-center gap-1 rounded-[6px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)] cursor-pointer"
-                      >
-                        <span>Leak</span>
-                        <ArrowRight className="h-2.5 w-2.5" strokeWidth={2} />
-                      </motion.button>
-                      ))}
+                    {txn.isLeak &&
+                      leaks
+                        .filter((leak) => leak.id === txn.leakId)
+                        .map((leak) => (
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.96 }}
+                            key={leak.id}
+                            onClick={() => openRecoveryDrawer(leak)}
+                            className="btn-lift btn-lift-danger shrink-0 inline-flex items-center gap-1 rounded-[6px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)] cursor-pointer"
+                          >
+                            <span>Leak</span>
+                            <ArrowRight
+                              className="h-2.5 w-2.5"
+                              strokeWidth={2}
+                            />
+                          </motion.button>
+                        ))}
                   </div>
                 </li>
               ))}
@@ -741,7 +753,9 @@ export default function OverviewPage() {
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[var(--border-hairline)]">
-                {warranties.map(item => <ReturnDetails key={item.id} item={item} />)}
+                {warranties.map((item) => (
+                  <ReturnDetails key={item.id} item={item} />
+                ))}
               </ul>
             )}
           </div>
@@ -754,7 +768,9 @@ export default function OverviewPage() {
               </span>
               <span className="inline-flex items-center gap-2 shrink-0">
                 <span className="tabular-nums text-[12.5px] font-semibold text-[var(--danger)]">
-                  {formatINRCompact(totalMonthlyLeaksInr * 12 + totalOneTimeOpenInr)}
+                  {formatINRCompact(
+                    totalMonthlyLeaksInr * 12 + totalOneTimeOpenInr,
+                  )}
                 </span>
                 <ChevronDown
                   className="h-4 w-4 text-[var(--ink-muted)] transition-transform duration-200 group-open:rotate-180"
@@ -770,7 +786,8 @@ export default function OverviewPage() {
                     10-year estimate for monthly charges
                   </div>
                   <div className="text-[11.5px] text-[var(--ink-muted)]">
-                    {formatINR(totalMonthlyLeaksInr)}/month at an assumed 12% p.a.
+                    {formatINR(totalMonthlyLeaksInr)}/month at an assumed 12%
+                    p.a.
                   </div>
                 </div>
                 <span className="tabular-nums text-[16px] font-semibold text-[var(--danger)] shrink-0">
@@ -779,7 +796,10 @@ export default function OverviewPage() {
               </div>
 
               <div>
-                <p className="mb-2 text-xs text-[var(--ink-secondary)]">Annual share counts monthly charges 12 times and one-time charges once.</p>
+                <p className="mb-2 text-xs text-[var(--ink-secondary)]">
+                  Annual share counts monthly charges 12 times and one-time
+                  charges once.
+                </p>
                 <div
                   className="h-1.5 w-full rounded-full overflow-hidden flex bg-[var(--bg-well)] gap-[2px]"
                   role="img"
@@ -795,7 +815,7 @@ export default function OverviewPage() {
                         }}
                         className="h-full first:rounded-l-full last:rounded-r-full"
                       />
-                    ) : null
+                    ) : null,
                   )}
                 </div>
                 <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px] text-[var(--ink-secondary)]">

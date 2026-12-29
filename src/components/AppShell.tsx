@@ -33,6 +33,7 @@ import { RecoveryDrawer } from "@/components/RecoveryDrawer";
 import { LiftText } from "@/components/LiftText";
 import { RupiyaLogo } from "@/components/RupiyaLogo";
 import { SettingsModal } from "@/components/SettingsModal";
+import { AppTour } from "./AppTour";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export interface AppShellProps {
@@ -112,7 +113,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
     ingestLiveSmsEvent,
     dismissLiveSmsBanner,
     openRecoveryDrawer,
-    profile,
+    profile, updateProfile,
   } = useChupkeSe();
 
   const reduceMotion = useReducedMotion();
@@ -159,6 +160,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
     return () => window.removeEventListener("pointermove", handlePointerMove);
   }, [bubble.hovered, updateBubble]);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [tour,setTour]=useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [simulatingId, setSimulatingId] = useState<string | null>(null);
@@ -263,15 +265,15 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
     },
     {
       href: "/family",
-      label: isEn ? "Family" : getUiText(language, "navFamily"),
-      mobileLabel: isEn ? "Family" : getUiText(language, "navFamily"),
+      label: isEn ? "Expenses" : getUiText(language, "navFamily"),
+      mobileLabel: isEn ? "Expenses" : getUiText(language, "navFamily"),
       icon: Users,
       hasDot: false,
     },
   ];
 
   const isRouteActive = (href: string) => {
-    if (href === "/") return pathname === "/";
+    if (href === "/") return pathname === "/" || pathname === "/spending";
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
@@ -310,7 +312,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors">
       {/* Floating Live SMS / OTP Alert Banner */}
       <AnimatePresence>
-        {liveSmsBanner && (
+        {liveSmsBanner && !profile.hideAmounts && (
           <motion.div
             key={liveSmsBanner.id}
             role="status"
@@ -589,7 +591,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
               <span className="hidden xl:inline font-medium opacity-85">
                 {isEn ? "Rescued" : getUiText(language, "kpiMoneyRescued")}
               </span>
-              <span>{formatINR(totalMoneyRescuedInr)}</span>
+              <span>{profile.hideAmounts?"••••":formatINR(totalMoneyRescuedInr)}</span>
             </div>
 
             <div className="relative inline-flex items-center">
@@ -664,7 +666,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
             aria-label="Rupiya"
           >
             <RupiyaLogo size={30} />
-            <span className="font-display text-[17px] font-semibold tracking-tight text-[var(--ink-primary)] leading-none">
+            <span className="max-[350px]:hidden font-display text-[17px] font-semibold tracking-tight text-[var(--ink-primary)] leading-none">
               Rupiya
             </span>
           </Link>
@@ -734,7 +736,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
       </header>
 
       {/* Main Centered Content Area */}
-      <main className="rupiya-shell-container px-4 sm:px-6 md:pl-24 md:pr-8 pt-5 pb-28 md:pb-12">
+      <main data-page={pathname} className="rupiya-shell-container px-4 sm:px-6 md:pl-24 md:pr-8 pt-5 pb-28 md:pb-12">
         <motion.div
           key={pathname}
           initial={{ opacity: 0, y: 8 }}
@@ -750,7 +752,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
             )}
           </div>
 
-          {children}
+          {profile.hideAmounts ? <button className="solid w-full" onClick={()=>updateProfile({hideAmounts:false})}>Show financial details</button> : children}
         </motion.div>
       </main>
 
@@ -808,7 +810,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                 {/* Webhook URL */}
                 <div className="space-y-2">
                   <div className="text-[12px] font-medium text-[var(--ink-secondary)]">
-                    Live Webhook URL
+                    Demo webhook URL
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="flex-1 min-w-0 rounded-[10px] bg-[var(--bg-well)] border border-[var(--border-hairline)] px-3 py-2 text-[12.5px] font-medium text-[var(--ink-primary)] truncate select-all">
@@ -836,10 +838,7 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
                     </motion.button>
                   </div>
                   <p className="text-[11.5px] leading-snug text-[var(--ink-muted)]">
-                    Android MacroDroid / SMS Forwarder: POST JSON{" "}
-                    <span className="text-[var(--ink-secondary)] font-medium">
-                      {`{ "sms": "[sms_body]", "sender": "[sms_number]" }`}
-                    </span>
+                    Use sample messages only. This demo shares a server queue across users. Never forward bank messages or real OTPs. Simulations can add entries to Activity.
                   </p>
                 </div>
 
@@ -962,9 +961,12 @@ export function AppShell({ title, rightAction, children }: AppShellProps) {
         </div>
       </nav>
 
+      {tour && <AppTour onClose={()=>setTour(false)} />}
       {/* Global Settings Modal (85% Viewport Blurred Overlay) */}
       <SettingsModal
         open={settingsOpen}
+        onTour={()=>{setSettingsOpen(false);setTour(true)}}
+        onSync={()=>{setSettingsOpen(false);setSyncModalOpen(true)}}
         onClose={() => setSettingsOpen(false)}
       />
 

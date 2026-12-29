@@ -81,6 +81,10 @@ export interface MoneyLeak {
   prism: PrismLeakScores;
   status: LeakStatus;
   recoveredAmountInr?: number;
+  reviewed?: boolean;
+  reference?: string;
+  followUp?: string;
+  corrected?: boolean;
 }
 
 export interface ConvenienceTaxBreakdown {
@@ -122,6 +126,9 @@ export interface XRayScanResult {
 }
 
 export interface ActivityTransaction {
+  receiptText?: string;
+  attachment?:string;
+  splitWith?: string[];
   id: string;
   merchant: string;
   amountInr: number;
@@ -215,6 +222,7 @@ export interface FirewallEvaluation {
 }
 
 export interface CooldownItem {
+  evaluationId?:string;
   id: string;
   itemName: string;
   priceInr: number;
@@ -226,6 +234,9 @@ export interface CooldownItem {
 }
 
 export interface FamilyEntry {
+  splitWith?: string[];
+  receiptText?: string;
+  attachment?:string;
   id: string;
   memberName: string;
   memberRole: string;
@@ -243,6 +254,10 @@ export interface FamilyEntry {
 }
 
 export interface UserFinancialProfile {
+  familyMode?: boolean;
+  autoplay?: boolean;
+  hideAmounts?: boolean;
+  incomeSkipped?: boolean;
   monthlyIncomeInr: number;
   monthlyWorkHours: number;
   savingsGoalName: string;

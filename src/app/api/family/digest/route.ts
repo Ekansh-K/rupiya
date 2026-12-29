@@ -1,3 +1,4 @@
+import { day, weekStart, total } from "@/lib/ledger";
 import { NextRequest, NextResponse } from "next/server";
 import { chatComplete, synthesizeBulbul, translateMayura } from "@/lib/sarvam";
 import { formatINR } from "@/lib/finance";
@@ -13,18 +14,22 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const VALID_LANGUAGES = new Set<IndianLanguageCode>(
-  SUPPORTED_LANGUAGES.map((l) => l.code)
+  SUPPORTED_LANGUAGES.map((l) => l.code),
 );
 
 function normalizeLanguage(value: unknown): IndianLanguageCode {
-  if (typeof value === "string" && VALID_LANGUAGES.has(value as IndianLanguageCode)) {
+  if (
+    typeof value === "string" &&
+    VALID_LANGUAGES.has(value as IndianLanguageCode)
+  ) {
     return value as IndianLanguageCode;
   }
   return "hi-IN";
 }
 
 function safeNumber(value: unknown, fallback = 0): number {
-  if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, value);
+  if (typeof value === "number" && Number.isFinite(value))
+    return Math.max(0, value);
   if (typeof value === "string") {
     const parsed = Number(value.replace(/[^0-9.-]/g, ""));
     if (Number.isFinite(parsed)) return Math.max(0, parsed);
@@ -55,7 +60,7 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON request body." },
-        { status: 400, headers: guard.headers }
+        { status: 400, headers: guard.headers },
       );
     }
 
@@ -63,8 +68,16 @@ export async function POST(request: NextRequest) {
     const monthlyLeakInr = Math.round(safeNumber(body.monthlyLeakInr, 0));
     const moneyRescuedInr = Math.round(safeNumber(body.moneyRescuedInr, 0));
     const openLeaksCount = Math.round(safeNumber(body.openLeaksCount, 0));
+    const today = day(),
+      monday = weekStart(today);
     const recentFamilyEntries = Array.isArray(body.recentFamilyEntries)
-      ? body.recentFamilyEntries.slice(0, 6)
+      ? body.recentFamilyEntries.filter(
+          (e) =>
+            typeof e?.createdAt === "string" &&
+            Number.isFinite(e.amountInr) &&
+            day(e.createdAt) >= monday &&
+            day(e.createdAt) <= today,
+        )
       : [];
     const upcomingWarranty =
       typeof body.upcomingWarranty === "string" && body.upcomingWarranty.trim()
@@ -74,9 +87,10 @@ export async function POST(request: NextRequest) {
     const productsUsed: SarvamProductTag[] = [];
 
     const familyHighlights = recentFamilyEntries
+      .slice(0, 12)
       .map(
         (e) =>
-          `${e.memberName} (${e.memberRole}): ${e.englishSummary} (${formatINR(e.amountInr)}${e.flaggedAsLeak ? ", FLAGGED LEAK" : ""})`
+          `${e.memberName} (${e.memberRole}): ${e.englishSummary} (${formatINR(e.amountInr)}${e.flaggedAsLeak ? ", FLAGGED LEAK" : ""})`,
       )
       .join("; ");
 
@@ -96,11 +110,12 @@ Rules:
           content: `Create this week's Sunday Family Audio Digest:
 - Money rescued so far: ${formatINR(moneyRescuedInr)}
 - Remaining monthly leaks: ${formatINR(monthlyLeakInr)}/month across ${openLeaksCount} open leaks
-- Recent family ledger entries: ${familyHighlights || "No new entries logged yet this week."}
+- Start with the exact spending total this week: ${formatINR(total(recentFamilyEntries))}.
+- Examples from this week (do not sum these): ${familyHighlights || "No new entries logged yet this week."}
 - Upcoming return/warranty reminder: ${upcomingWarranty || "None"}`,
         },
       ],
-      { model: "sarvam-105b-conversations", maxTokens: 500, temperature: 0.55 }
+      { model: "sarvam-105b-conversations", maxTokens: 500, temperature: 0.55 },
     );
     productsUsed.push("Sarvam 105B");
 
@@ -116,7 +131,7 @@ Rules:
           scriptEnglish,
           language,
           "en-IN",
-          "modern-colloquial"
+          "modern-colloquial",
         );
         if (translated.translatedText.trim()) {
           scriptNative = translated.translatedText.trim();
@@ -137,7 +152,7 @@ Rules:
         scriptNative,
         language,
         langMeta.defaultSpeaker,
-        1.0
+        1.0,
       );
       audioDataUrl = tts.audioDataUrl;
       productsUsed.push("Bulbul v4 Flash");
@@ -152,14 +167,14 @@ Rules:
         audioDataUrl,
         productsUsed,
       },
-      { headers: guard.headers }
+      { headers: guard.headers },
     );
   } catch (err) {
     return safeErrorResponse(
       "family-digest",
       err,
       "Failed to generate Sunday family audio digest. Please try again.",
-      guard.headers
+      guard.headers,
     );
   }
 }

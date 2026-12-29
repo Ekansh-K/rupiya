@@ -43,7 +43,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var p=localStorage.getItem('rupiya_palette');if(p&&p!=='jade'){document.documentElement.dataset.palette=p;}var w=localStorage.getItem('rupiya_width');if(w==='normal'||w==='wide'||w==='full'){document.documentElement.dataset.width=w;}var t=localStorage.getItem('rupiya_theme');if(t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{if(location.pathname==='/'&&!location.hash&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('launching');var p=localStorage.getItem('rupiya_palette');if(p&&p!=='jade'){document.documentElement.dataset.palette=p;}var w=localStorage.getItem('rupiya_width');if(w==='normal'||w==='wide'||w==='full'){document.documentElement.dataset.width=w;}var t=localStorage.getItem('rupiya_theme');if(t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -60,6 +60,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+        <div aria-hidden="true" className="rupiya-launch">
+          <svg viewBox="0 0 100 112" width="100" height="112"><path fill="currentColor" d="M14 9H91L84 20H62Q70 26 71 35H91L84 46H71Q67 67 41 70L77 105H56L16 65V59H27Q50 59 54 46H10L17 35H54Q51 20 29 20H7Z"/></svg>
+        </div>
         <ChupkeSeProvider>
           <SmoothScroll />
           {children}

@@ -107,7 +107,7 @@ export default function XRayPage() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const previewUrlRef = useRef<string | null>(null);
 
-  const scan = localResult ?? lastScanResult;
+  const scan = isScanning || scanError ? null : localResult ?? lastScanResult;
   const activeResult = useMemo(() => scan ? reviewScan(scan) : null, [scan]);
 
   const excludedFeeIndices = useMemo(() => {

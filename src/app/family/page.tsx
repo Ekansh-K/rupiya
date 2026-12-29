@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
@@ -25,11 +31,16 @@ import {
   type SarvamProductTag,
 } from "@/types/chupkese";
 
-type FeedFilter = "all" | "flagged";
-const ANDROID = process.env.NEXT_PUBLIC_RUPIYA_ANDROID === "1";
+import { History } from "@/components/History";
+import { day, ledger, total, weekStart } from "@/lib/ledger";
+import { getUiText } from "@/lib/i18n";
+import { ExpenseReview, spokenDraft } from "@/components/ExpenseReview";
+import { useExpenseRecorder } from "@/components/useExpenseRecorder";
 
-
-const SPRING_PILL = { type: "spring" as const, stiffness: 460, damping: 34 };
+const SPRING_PILL = { type: "spring", stiffness: 460, damping: 34 } as const;
+const languageLabelByCode = new Map(
+  SUPPORTED_LANGUAGES.map((lang) => [lang.code, lang.nativeName]),
+);
 const EASE_OUT_EXPO: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 interface DigestResponse {
@@ -54,10 +65,14 @@ function formatSeconds(sec: number): string {
 
 export default function FamilyPage() {
   const {
-    profile, updateProfile,
+    profile,
+    updateProfile,
     language,
     familyEntries,
+    transactions,
     addFamilyEntry,
+    voiceDraft,
+    setVoiceDraft,
     removeFamilyEntry,
     totalMonthlyLeaksInr,
     totalMoneyRescuedInr,
@@ -65,13 +80,55 @@ export default function FamilyPage() {
     warranties,
   } = useChupkeSe();
 
-  // Weekly Audio Strip state
+  const family =
+    profile.familyMode ??
+    Boolean(
+      profile.familyMembers?.length ||
+      familyEntries.some((e) => e.memberName !== "Self"),
+    );
+  const today = day(),
+    monday = weekStart(today),
+    previous = weekStart(today, -1);
+  const rows = ledger(transactions, familyEntries).filter(
+    (t) => family || t.member === "Self",
+  );
+  const weekly = rows.filter((t) => t.date >= monday && t.date <= today);
+  const change =
+    total(weekly) -
+    total(rows.filter((t) => t.date >= previous && t.date < monday));
+  const categories = new Map<string, number>();
+  const shares = new Map<string, number>();
+  for (const row of weekly) {
+    categories.set(
+      row.category,
+      (categories.get(row.category) ?? 0) + row.amountInr,
+    );
+    const people = row.splitWith?.length ? row.splitWith : [row.member];
+    people.forEach((name, i) =>
+      shares.set(
+        name,
+        (shares.get(name) ?? 0) +
+          (Math.floor((row.amountInr * 100) / people.length) +
+            (i < Math.round(row.amountInr * 100) % people.length ? 1 : 0)) /
+            100,
+      ),
+    );
+  }
+  const biggest = [...categories].sort((a, b) => b[1] - a[1])[0];
+
   const [digestLangOverride, setDigestLangOverride] =
     useState<IndianLanguageCode | null>(null);
   const digestLang = digestLangOverride ?? language;
+  const recapKey = JSON.stringify([
+    family,
+    monday,
+    digestLang,
+    weekly.map((t) => [t.id, t.amountInr, t.merchant, t.member]),
+  ]);
   const [digestLoading, setDigestLoading] = useState(false);
   const [digestError, setDigestError] = useState<string | null>(null);
-  const [digestData, setDigestData] = useState<DigestResponse | null>(null);
+  const [recap, setRecap] = useState<{ key: string; data: DigestResponse }>();
+  const digestData = recap?.key === recapKey ? recap.data : null;
   const [showScript, setShowScript] = useState(false);
 
   const digestAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -80,47 +137,30 @@ export default function FamilyPage() {
   const [digestDuration, setDigestDuration] = useState(0);
 
   // Add Expense Card state
+  const [canPin, setCanPin] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState("self");
   const [newMember, setNewMember] = useState<string | null>(null);
-  const members = useMemo(() => [
-    { id: "self", memberName: "Self", memberRole: "Self" },
-    ...(profile.familyMembers ?? []).map(name => ({ id: name, memberName: name, memberRole: "Family" })),
-  ], [profile.familyMembers]);
-  const [spokenLang, setSpokenLang] = useState<IndianLanguageCode>(ANDROID ? language : "hi-IN");
+  const members = useMemo(
+    () => [
+      { id: "self", memberName: "Self", memberRole: "Self" },
+      ...(profile.familyMembers ?? []).map((name) => ({
+        id: name,
+        memberName: name,
+        memberRole: "Family",
+      })),
+    ],
+    [profile.familyMembers],
+  );
+  const [spokenOverride, setSpokenLang] = useState<IndianLanguageCode>();
+  const spokenLang = spokenOverride ?? language;
   const [noteText, setNoteText] = useState("");
   const [logLoading, setLogLoading] = useState(false);
   const [logError, setLogError] = useState<string | null>(null);
   const expenseCard = useRef<HTMLElement>(null);
-  const [receipt, setReceipt] = useState<FamilyEntry | null>(null);
-
-  // Feed filter state
-  const [feedFilter, setFeedFilter] = useState<FeedFilter>("all");
-
-  // Voice recording state
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordSeconds, setRecordSeconds] = useState(0);
-  const [micError, setMicError] = useState<string | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
-  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const languageLabelByCode = useMemo(
-    () =>
-      new Map<IndianLanguageCode, string>(
-        SUPPORTED_LANGUAGES.map((lang) => [lang.code, lang.nativeName])
-      ),
-    []
+  const [lastAdded, setReceipt] = useState<FamilyEntry | null>(null);
+  const receipt = familyEntries.find(
+    (e) => e.id === lastAdded?.id && (family || e.memberName === "Self"),
   );
-
-  useEffect(() => {
-    return () => {
-      if (recordTimerRef.current) clearInterval(recordTimerRef.current);
-      if (mediaStreamRef.current) {
-        mediaStreamRef.current.getTracks().forEach((t) => t.stop());
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const audio = digestAudioRef.current;
@@ -136,7 +176,7 @@ export default function FamilyPage() {
     }
   }, [digestData]);
 
-  const toggleDigestPlay = useCallback(() => {
+  const toggleDigestPlay = () => {
     const audio = digestAudioRef.current;
     if (!audio || !digestData?.audioDataUrl) return;
     if (audio.paused) {
@@ -148,7 +188,7 @@ export default function FamilyPage() {
       audio.pause();
       setDigestPlaying(false);
     }
-  }, [digestData]);
+  };
 
   const handleGenerateDigest = async () => {
     setDigestLoading(true);
@@ -162,8 +202,16 @@ export default function FamilyPage() {
           monthlyLeakInr: totalMonthlyLeaksInr,
           moneyRescuedInr: totalMoneyRescuedInr,
           openLeaksCount,
-          recentFamilyEntries: familyEntries,
-          upcomingWarranty: warranties[0]?.productName,
+          recentFamilyEntries: weekly.map((t) => ({
+            memberName: t.member,
+            memberRole: t.member,
+            englishSummary: t.merchant,
+            amountInr: t.amountInr,
+            createdAt: t.date,
+          })),
+          upcomingWarranty: warranties.find(
+            (w) => w.returnEvidence && w.returnDeadline >= today,
+          )?.productName,
         }),
       });
 
@@ -175,277 +223,142 @@ export default function FamilyPage() {
       setDigestPlaying(false);
       setDigestCurrent(0);
       setDigestDuration(0);
-      setDigestData(data);
+      setRecap({ key: recapKey, data });
     } catch (err) {
       setDigestError(
-        err instanceof Error ? err.message : "Could not generate weekly audio."
+        err instanceof Error ? err.message : "Could not generate weekly audio.",
       );
     } finally {
       setDigestLoading(false);
     }
   };
 
-  const selectedMember = members.find(m => m.id === selectedMemberId) ?? members[0];
+  const selectedMember =
+    members.find((m) => m.id === selectedMemberId) ?? members[0];
 
-  const submitTextEntry = useCallback(
-    async (opts?: {
-      text?: string;
-      memberName?: string;
-      memberRole?: string;
-      spokenLanguage?: IndianLanguageCode;
-      expectedAmount?: number;
-    }) => {
-      const textToSend = (opts?.text ?? noteText).trim();
-      if (textToSend.length > 1200) {
-        setLogError("Shorten your expense to 1,200 characters.");
-        return;
-      }
-      if (!textToSend) {
-        setLogError("Enter or dictate an expense first.");
-        return;
-      }
-
-      setLogLoading(true);
+  const recorder = useExpenseRecorder(
+    spokenLang,
+    selectedMember.memberName,
+    (entry) => {
       setReceipt(null);
       setLogError(null);
-      setMicError(null);
-
-      try {
-        const response = await fetch("/api/family/log", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: textToSend,
-            memberName: opts?.memberName ?? selectedMember.memberName,
-            memberRole: opts?.memberRole ?? selectedMember.memberRole,
-            spokenLanguage: opts?.spokenLanguage ?? spokenLang,
-            targetLanguage: language,
-          }),
-        });
-
-        const data = (await response.json()) as LogApiResponse;
-        if (!response.ok || data.error || !data.entry) {
-          throw new Error(data.error || "Failed to log entry.");
-        }
-
-        if (
-          !(data.entry.amountInr > 0) ||
-          (opts?.expectedAmount !== undefined && data.entry.amountInr !== opts.expectedAmount)
-        ) {
-          setLogError("Check the amount and tap Log expense. Nothing was saved.");
-          return;
-        }
-        addFamilyEntry(data.entry);
-        setReceipt(data.entry);
-        setFeedFilter("all");
-        setNoteText("");
-      } catch (err) {
-        setLogError(
-          err instanceof TypeError ? "Couldn’t connect. Your note is here. Try again when online."
-            : err instanceof Error ? err.message : "Could not log entry."
-        );
-      } finally {
-        setLogLoading(false);
-      }
+      setVoiceDraft(entry);
+      expenseCard.current?.scrollIntoView({ block: "start" });
     },
-    [noteText, selectedMember, spokenLang, language, addFamilyEntry]
   );
-
-  const acceptSpeech = useEffectEvent((text: string, spokenLanguage?: IndianLanguageCode) => {
-    // Only a single unambiguous amount that agrees with the server can be saved hands-free.
-    const amounts = text.replace(/(\d),(?=\d{2,3}\b)/g, "$1").match(/\d+(?:\.\d+)?/g);
-    const amount = Number(amounts?.[0]);
-    const purchase = /₹|\b(?:rs|inr|rupees?|spent|paid|bought)\b|रुप[यए]|खर्च/i.test(text);
-    if (
-      logLoading || !purchase || amounts?.length !== 1 ||
-      !Number.isSafeInteger(amount) || amount <= 0 ||
-      /\b(?:cancel|undo|don['’]t|didn['’]t|not|should|would|might|refund|received)\b/i.test(text)
-    ) {
-      setLogError("Check the expense and amount before saving.");
+  const submitTextEntry = useCallback(async () => {
+    const textToSend = noteText.trim();
+    if (textToSend.length > 1200) {
+      setLogError("Shorten your expense to 1,200 characters.");
       return;
     }
-    void submitTextEntry({
-      text, memberName: "Self", memberRole: "Self", spokenLanguage, expectedAmount: amount,
-    });
-  });
+    if (!textToSend) {
+      setLogError("Enter or dictate an expense first.");
+      return;
+    }
+
+    setLogLoading(true);
+    setReceipt(null);
+    setLogError(null);
+
+    try {
+      const response = await fetch("/api/family/log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: textToSend,
+          memberName: selectedMember.memberName,
+          memberRole: selectedMember.memberRole,
+          spokenLanguage: spokenLang,
+          targetLanguage: language,
+        }),
+      });
+
+      const data = (await response.json()) as LogApiResponse;
+      if (!response.ok || data.error || !data.entry) {
+        throw new Error(data.error || "Failed to log entry.");
+      }
+
+      if (!(data.entry.amountInr > 0)) {
+        setLogError("Check the amount and tap Log expense. Nothing was saved.");
+        return;
+      }
+      addFamilyEntry(data.entry);
+      setReceipt(data.entry);
+
+      setNoteText("");
+    } catch (err) {
+      setLogError(
+        err instanceof TypeError
+          ? "Couldn’t connect. Your note is here. Try again when online."
+          : err instanceof Error
+            ? err.message
+            : "Could not log entry.",
+      );
+    } finally {
+      setLogLoading(false);
+    }
+  }, [noteText, selectedMember, spokenLang, language, addFamilyEntry]);
 
   useEffect(() => {
     function readVoiceDraft() {
       const params = new URLSearchParams(window.location.hash.slice(1));
+      if (params.has("entry") || params.has("speak")) {
+        const target = expenseCard.current?.querySelector<HTMLElement>(
+          params.has("speak") ? "#speak" : "#entry",
+        );
+        target?.focus();
+        target?.scrollIntoView({ block: "center" });
+        window.history.replaceState(null, "", location.pathname);
+        return;
+      }
       if (!params.has("expense")) return;
-      window.history.replaceState(null, "", location.pathname + location.search);
+      window.history.replaceState(
+        null,
+        "",
+        location.pathname + location.search,
+      );
       const code = params.get("lang");
       const spoken = SUPPORTED_LANGUAGES.find(
-        (lang) => lang.code === (code === "or" ? "od-IN" : code + "-IN")
+        (lang) => lang.code === (code === "or" ? "od-IN" : code + "-IN"),
       );
       setSelectedMemberId("self");
       if (spoken) setSpokenLang(spoken.code);
       const text = params.get("expense")?.trim() ?? "";
-      setNoteText(text);
+      setNoteText("");
       setReceipt(null);
       setLogError(null);
       expenseCard.current?.scrollIntoView({ block: "center" });
-      if (ANDROID && params.get("spoken") === "1" && text) {
-        acceptSpeech(text, spoken?.code);
-      }
+      if (text) setVoiceDraft(spokenDraft(text, spoken?.code ?? "en-IN"));
+      else document.getElementById("entry")?.focus();
     }
 
-    const frame = requestAnimationFrame(readVoiceDraft);
+    const frame = requestAnimationFrame(() => {
+      setCanPin(Boolean(window.RupiyaDevice?.pinWidget));
+      readVoiceDraft();
+    });
     window.addEventListener("hashchange", readVoiceDraft);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", readVoiceDraft);
     };
-  }, []);
-
-  const submitAudioBlob = useCallback(
-    async (blob: Blob) => {
-      setLogLoading(true);
-      setReceipt(null);
-      setLogError(null);
-      try {
-        const formData = new FormData();
-        const ext = blob.type.includes("mp4") ? "m4a" : "webm";
-        formData.append(
-          "audio",
-          new File([blob], `family-dictation.${ext}`, {
-            type: blob.type || "audio/webm",
-          })
-        );
-        formData.append("memberName", selectedMember.memberName);
-        formData.append("memberRole", selectedMember.memberRole);
-        formData.append("spokenLanguage", spokenLang);
-        formData.append("targetLanguage", language);
-
-        const response = await fetch("/api/family/log", {
-          method: "POST",
-          body: formData,
-        });
-
-        const data = (await response.json()) as LogApiResponse;
-        if (!response.ok || data.error || !data.entry) {
-          throw new Error(data.error || "Voice dictation failed.");
-        }
-
-        if (!(data.entry.amountInr > 0)) {
-          setNoteText(data.entry.rawTranscript);
-          setLogError("Add the amount before saving.");
-          return;
-        }
-        addFamilyEntry(data.entry);
-        setReceipt(data.entry);
-        setFeedFilter("all");
-      } catch (err) {
-        setLogError(
-          err instanceof Error ? err.message : "Voice dictation failed."
-        );
-      } finally {
-        setLogLoading(false);
-      }
-    },
-    [selectedMember, spokenLang, language, addFamilyEntry]
-  );
-
-  const stopRecording = useCallback(() => {
-    if (recordTimerRef.current) {
-      clearInterval(recordTimerRef.current);
-      recordTimerRef.current = null;
-    }
-    const recorder = mediaRecorderRef.current;
-    if (recorder && recorder.state !== "inactive") {
-      recorder.stop();
-    }
-    setIsRecording(false);
-  }, []);
-
-  const startRecording = useCallback(async () => {
-    setMicError(null);
-    setLogError(null);
-
-    if (
-      typeof window === "undefined" ||
-      !navigator.mediaDevices?.getUserMedia ||
-      typeof MediaRecorder === "undefined"
-    ) {
-      setMicError("Mic unavailable in this browser. Type below instead.");
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaStreamRef.current = stream;
-
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/webm")
-          ? "audio/webm"
-          : "";
-
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-
-      audioChunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
-      };
-
-      recorder.onstop = () => {
-        stream.getTracks().forEach((track) => track.stop());
-        mediaStreamRef.current = null;
-        const chunks = audioChunksRef.current;
-        audioChunksRef.current = [];
-        if (chunks.length > 0) {
-          const blob = new Blob(chunks, {
-            type: recorder.mimeType || "audio/webm",
-          });
-          if (blob.size > 0) {
-            void submitAudioBlob(blob);
-          }
-        }
-      };
-
-      mediaRecorderRef.current = recorder;
-      recorder.start();
-      setIsRecording(true);
-      setRecordSeconds(0);
-      recordTimerRef.current = setInterval(() => {
-        setRecordSeconds((prev) => prev + 1);
-      }, 1000);
-    } catch (error) {
-      mediaStreamRef.current?.getTracks().forEach(track => track.stop());
-      setMicError(error instanceof DOMException && error.name === "NotAllowedError"
-        ? "Tap the mic to retry. If there’s no prompt, allow Microphone in app settings."
-        : "Couldn’t start recording. Close other apps using the mic and try again.");
-      setIsRecording(false);
-    }
-  }, [submitAudioBlob]);
-
-  const flaggedCount = useMemo(
-    () => familyEntries.filter((entry) => entry.flaggedAsLeak).length,
-    [familyEntries]
-  );
-
-  const visibleEntries = useMemo(
-    () =>
-      feedFilter === "flagged"
-        ? familyEntries.filter((entry) => entry.flaggedAsLeak)
-        : familyEntries,
-    [familyEntries, feedFilter]
-  );
-
-  const filterTabs: { id: FeedFilter; label: string; count: number }[] = [
-    { id: "all", label: "All", count: familyEntries.length },
-    { id: "flagged", label: "Flagged", count: flaggedCount },
-  ];
+  }, [setVoiceDraft]);
 
   const digestProgressPct =
     digestDuration > 0
       ? Math.min(100, Math.round((digestCurrent / digestDuration) * 100))
       : 0;
 
+  const [feedFilter, setFeedFilter] = useState<"all" | "flagged">("all");
+  const entries = familyEntries
+    .filter((e) => family || e.memberName === "Self")
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const flagged = entries.filter((e) => e.flaggedAsLeak);
+  const visibleEntries = feedFilter === "flagged" ? flagged : entries;
+  const filterTabs = [
+    { id: "all", label: "All", count: entries.length },
+    { id: "flagged", label: "Flagged", count: flagged.length },
+  ] as const;
   const whatsappShareUrl = useMemo(() => {
     if (!digestData) return "";
     const message = [
@@ -460,171 +373,313 @@ export default function FamilyPage() {
   }, [digestData, totalMonthlyLeaksInr, totalMoneyRescuedInr]);
 
   return (
-    <AppShell title="Family">
+    <AppShell title={getUiText(language, "navFamily")}>
+      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--bg-well)] p-1 mb-4 max-w-md">
+        {[false, true].map((mode) => (
+          <button
+            key={String(mode)}
+            aria-pressed={family === mode}
+            className={family === mode ? "solid" : ""}
+            onClick={() => {
+              setSelectedMemberId("self");
+              updateProfile({ familyMode: mode });
+            }}
+          >
+            {getUiText(language, mode ? "family" : "personal")}
+          </button>
+        ))}
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Add an expense FIRST + Weekly audio recap below */}
+        {/* Left Column: Add an expense FIRST + This week below */}
         <div className="lg:col-span-5 space-y-5">
           {/* 1. Add an expense Card */}
-          <section ref={expenseCard} className="editorial-card p-4 sm:p-5 space-y-3.5">
-            {receipt && (
-              <div role="status" className="flex items-center gap-3 rounded-xl border border-[var(--safe-border)] bg-[var(--safe-bg)] p-3 text-[var(--safe)]">
-                <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <div className="min-w-0 flex-1 text-[13px]">
-                  <strong className="block text-[15px]">{formatINR(receipt.amountInr)} logged</strong>
-                  <p className="break-words">{receipt.rawTranscript || receipt.englishSummary}</p>
-                </div>
-                <button type="button" className="min-h-11 px-1 text-sm font-semibold underline underline-offset-4"
-                  onClick={() => {
-                    removeFamilyEntry(receipt.id);
-                    setNoteText(receipt.rawTranscript);
-                    setReceipt(null);
-                  }}>Undo</button>
-              </div>
-            )}
-            <div className="text-[11px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
-              Add an expense
-            </div>
-
-            {/* Member Pills + Spoken Language */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1.5">
-                {members.map((member) => {
-                  const active = selectedMemberId === member.id;
-                  return (
-                    <motion.button
-                      key={member.id}
-                      type="button"
-                      aria-pressed={active}
-                      whileTap={{ scale: 0.94 }}
-                      onClick={() => setSelectedMemberId(member.id)}
-                      className={`min-h-[34px] px-3 rounded-full text-[12.5px] font-medium border cursor-pointer ${
-                        active
-                          ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
-                          : "btn-lift btn-lift-surface bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)]"
-                      }`}
-                    >
-                      <span>{member.memberName}</span>
-                    </motion.button>
-                  );
-                })}
-                <button type="button" className="rounded-full border border-[var(--border-hairline)] px-3 text-sm" onClick={() => setNewMember("")}>+ Add member</button>
-              </div>
-
-              <select
-                aria-label="Spoken language"
-                value={spokenLang}
-                onChange={(e) =>
-                  setSpokenLang(e.target.value as IndianLanguageCode)
-                }
-                className="h-[34px] px-2.5 rounded-[8px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] text-[12.5px] font-medium text-[var(--ink-primary)] focus:outline-none focus:border-[var(--border-strong)]"
-              >
-                {SUPPORTED_LANGUAGES.map((lang) => (
-                  <option
-                    key={lang.code}
-                    value={lang.code}
-                    className="bg-[var(--bg-surface)] text-[var(--ink-primary)]"
-                  >
-                    {lang.nativeName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {newMember !== null && (
-              <form className="flex gap-3 text-sm" onSubmit={event => {
-                event.preventDefault();
-                const name = newMember.trim();
-                if (!name || members.some(m => m.memberName.toLowerCase() === name.toLowerCase())) return;
-                updateProfile({ familyMembers: [...(profile.familyMembers ?? []), name] });
-                setSelectedMemberId(name);
-                setNewMember(null);
-              }}>
-                <input autoFocus aria-label="Member name" placeholder="Member name" maxLength={40}
-                  className="min-w-0 flex-1 rounded-lg bg-[var(--bg-well)] p-3" value={newMember}
-                  onChange={event => setNewMember(event.target.value)} />
-                <button disabled={!newMember.trim() || members.some(m => m.memberName.toLowerCase() === newMember.trim().toLowerCase())} className="disabled:opacity-40">Add</button>
-                <button type="button" onClick={() => setNewMember(null)}>Cancel</button>
-              </form>
-            )}
-            {/* Text Input + Dictate & Log Actions */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submitTextEntry();
+          {voiceDraft ? (
+            <ExpenseReview
+              key={voiceDraft.id}
+              draft={voiceDraft}
+              onCancel={() => setVoiceDraft(null)}
+              onConfirm={(entry) => {
+                if (entry.memberName !== "Self")
+                  updateProfile({ familyMode: true });
+                setSelectedMemberId(
+                  entry.memberName === "Self" ? "self" : entry.memberName,
+                );
+                addFamilyEntry(entry);
+                setReceipt(entry);
+                setVoiceDraft(null);
+                setNoteText("");
+                setFeedFilter("all");
               }}
-              className="space-y-2.5"
+            />
+          ) : (
+            <section
+              ref={expenseCard}
+              className="editorial-card p-4 sm:p-5 space-y-3.5"
             >
-              <input
-                type="text"
-                value={noteText}
-                aria-label="Expense description"
-                disabled={logLoading}
-                onChange={(e) => {
-                  setReceipt(null);
-                  setNoteText(e.target.value);
-                  setLogError(null);
-                }}
-                placeholder="Pharmacy bill ₹1,850..."
-                className="w-full h-11 px-3.5 rounded-[10px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-surface-elevated)] text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-              />
+              {receipt && (
+                <div
+                  role="status"
+                  className="flex items-center gap-3 rounded-xl border border-[var(--safe-border)] bg-[var(--safe-bg)] p-3 text-[var(--safe)]"
+                >
+                  <Check className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <div className="min-w-0 flex-1 text-[13px]">
+                    <strong className="block text-[15px]">
+                      {formatINR(receipt.amountInr)} logged
+                    </strong>
+                    <p className="break-words">
+                      {receipt.englishSummary || receipt.rawTranscript}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="min-h-11 px-1 text-sm font-semibold underline underline-offset-4"
+                    onClick={() => {
+                      removeFamilyEntry(receipt.id);
+                      setNoteText(receipt.rawTranscript);
+                      setReceipt(null);
+                    }}
+                  >
+                    Undo
+                  </button>
+                </div>
+              )}
+              <div className="text-[11px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
+                Add an expense
+              </div>
 
-              <div className="flex items-center gap-2">
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.94 }}
-                  disabled={logLoading}
-                  onClick={
-                    isRecording ? stopRecording : () => void startRecording()
+              {/* Member Pills + Spoken Language */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className={family ? "flex flex-wrap gap-1.5" : "hidden"}>
+                  {members.map((member) => {
+                    const active = selectedMemberId === member.id;
+                    return (
+                      <motion.button
+                        key={member.id}
+                        type="button"
+                        aria-pressed={active}
+                        whileTap={{ scale: 0.94 }}
+                        onClick={() => setSelectedMemberId(member.id)}
+                        className={`min-h-[34px] px-3 rounded-full text-[12.5px] font-medium border cursor-pointer ${
+                          active
+                            ? "bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] border-[var(--btn-primary-bg)]"
+                            : "btn-lift btn-lift-surface bg-[var(--bg-surface-elevated)] text-[var(--ink-secondary)] border-[var(--border-hairline)]"
+                        }`}
+                      >
+                        <span>{member.memberName}</span>
+                      </motion.button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    className="rounded-full border border-[var(--border-hairline)] px-3 text-sm"
+                    onClick={() => setNewMember("")}
+                  >
+                    + Add member
+                  </button>
+                </div>
+
+                <select
+                  aria-label="Spoken language"
+                  value={spokenLang}
+                  onChange={(e) =>
+                    setSpokenLang(e.target.value as IndianLanguageCode)
                   }
-                  className={`relative h-10 px-3.5 rounded-[10px] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 border cursor-pointer disabled:opacity-50 shrink-0 ${
-                    isRecording
-                      ? "bg-[var(--danger-bg)] border-[var(--danger)] text-[var(--danger)]"
-                      : "btn-lift btn-lift-safe bg-[var(--safe-bg)] border-[var(--safe-border)] text-[var(--safe)]"
-                  }`}
+                  className="h-[34px] px-2.5 rounded-[8px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] text-[12.5px] font-medium text-[var(--ink-primary)] focus:outline-none focus:border-[var(--border-strong)]"
                 >
-                  {isRecording ? (
-                    <>
-                      <Square
-                        className="h-3.5 w-3.5 fill-current"
-                        strokeWidth={2}
-                      />
-                      <span className="tabular-nums">
-                        {formatSeconds(recordSeconds)}
-                      </span>
-                    </>
-                  ) : (
-                    <LiftText>
-                      <Mic className="h-4 w-4" strokeWidth={1.8} />
-                      <span>Dictate</span>
-                    </LiftText>
-                  )}
-                </motion.button>
+                  {SUPPORTED_LANGUAGES.map((lang) => (
+                    <option
+                      key={lang.code}
+                      value={lang.code}
+                      className="bg-[var(--bg-surface)] text-[var(--ink-primary)]"
+                    >
+                      {lang.nativeName}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                <motion.button
-                  type="submit"
-                  whileTap={{ scale: 0.96 }}
-                  disabled={logLoading || !noteText.trim()}
-                  className="btn-lift btn-lift-primary flex-1 h-10 px-4 rounded-[10px] bg-[var(--btn-primary-bg)] disabled:opacity-50 text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center cursor-pointer"
+              {family && !!profile.familyMembers?.length && (
+                <details>
+                  <summary>Manage members</summary>
+                  {profile.familyMembers.map((m) => (
+                    <div className="line" key={m}>
+                      {m}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Remove " +
+                                m +
+                                " from future expenses? Existing entries will stay.",
+                            )
+                          ) {
+                            setSelectedMemberId("self");
+                            updateProfile({
+                              familyMembers: profile.familyMembers?.filter(
+                                (n) => n !== m,
+                              ),
+                            });
+                          }
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </details>
+              )}
+              {family && newMember !== null && (
+                <form
+                  className="flex gap-3 text-sm"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const name = newMember.trim();
+                    if (
+                      !name ||
+                      members.some(
+                        (m) =>
+                          m.memberName.toLowerCase() === name.toLowerCase(),
+                      )
+                    )
+                      return;
+                    updateProfile({
+                      familyMembers: [...(profile.familyMembers ?? []), name],
+                    });
+                    setSelectedMemberId(name);
+                    setNewMember(null);
+                  }}
                 >
-                  {logLoading ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" strokeWidth={2} />Saving…</>
-                  ) : (
-                    <LiftText>Log expense</LiftText>
-                  )}
-                </motion.button>
-              </div>
-            </form>
+                  <input
+                    autoFocus
+                    aria-label="Member name"
+                    placeholder="Member name"
+                    maxLength={40}
+                    className="min-w-0 flex-1 rounded-lg bg-[var(--bg-well)] p-3"
+                    value={newMember}
+                    onChange={(event) => setNewMember(event.target.value)}
+                  />
+                  <button
+                    disabled={
+                      !newMember.trim() ||
+                      members.some(
+                        (m) =>
+                          m.memberName.toLowerCase() ===
+                          newMember.trim().toLowerCase(),
+                      )
+                    }
+                    className="disabled:opacity-40"
+                  >
+                    Add
+                  </button>
+                  <button type="button" onClick={() => setNewMember(null)}>
+                    Cancel
+                  </button>
+                </form>
+              )}
+              {/* Text Input + Dictate & Log Actions */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitTextEntry();
+                }}
+                className="space-y-2.5"
+              >
+                <input
+                  type="text"
+                  value={noteText}
+                  id="entry"
+                  aria-label="Expense description"
+                  disabled={logLoading || recorder.busy || recorder.recording}
+                  onChange={(e) => {
+                    setReceipt(null);
+                    setNoteText(e.target.value);
+                    setLogError(null);
+                  }}
+                  placeholder="Pharmacy bill ₹1,850..."
+                  className="w-full h-11 px-3.5 rounded-[10px] bg-[var(--bg-canvas)]/70 border border-[var(--border-hairline)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-surface-elevated)] text-[13.5px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                />
 
+                <div className="flex items-center gap-2">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    disabled={logLoading || recorder.busy}
+                    onClick={recorder.toggle}
+                    id="speak"
+                    data-recording={recorder.recording}
+                    className={`relative h-10 px-3.5 rounded-[10px] text-[13px] font-medium inline-flex items-center justify-center gap-1.5 border cursor-pointer disabled:opacity-50 shrink-0 ${
+                      recorder.recording
+                        ? "bg-[var(--danger-bg)] border-[var(--danger)] text-[var(--danger)]"
+                        : "btn-lift btn-lift-safe bg-[var(--safe-bg)] border-[var(--safe-border)] text-[var(--safe)]"
+                    }`}
+                  >
+                    {recorder.recording ? (
+                      <>
+                        <Square
+                          className="h-3.5 w-3.5 fill-current"
+                          strokeWidth={2}
+                        />
+                        <span className="tabular-nums">
+                          {formatSeconds(recorder.seconds)}
+                        </span>
+                      </>
+                    ) : (
+                      <LiftText>
+                        <Mic className="h-4 w-4" strokeWidth={1.8} />
+                        <span>{recorder.busy ? "Processing…" : "Dictate"}</span>
+                      </LiftText>
+                    )}
+                  </motion.button>
 
-            {(micError || logError) && (
-              <div className="rounded-[9px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-3 py-2 text-[12.5px] text-[var(--danger)] flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-                <span>{micError || logError}</span>
-              </div>
-            )}
-          </section>
+                  <motion.button
+                    type="submit"
+                    whileTap={{ scale: 0.96 }}
+                    disabled={
+                      logLoading ||
+                      recorder.busy ||
+                      recorder.recording ||
+                      !noteText.trim()
+                    }
+                    className="btn-lift btn-lift-primary flex-1 h-10 px-4 rounded-[10px] bg-[var(--btn-primary-bg)] disabled:opacity-50 text-[var(--btn-primary-ink)] text-[13px] font-medium inline-flex items-center justify-center cursor-pointer"
+                  >
+                    {logLoading ? (
+                      <>
+                        <Loader2
+                          className="mr-2 h-4 w-4 animate-spin"
+                          strokeWidth={2}
+                        />
+                        Saving…
+                      </>
+                    ) : (
+                      <LiftText>Log expense</LiftText>
+                    )}
+                  </motion.button>
+                </div>
+              </form>
 
-          {/* 2. Weekly audio recap (Dark Card with Banknote ₹ Engraving) */}
+              {(recorder.error || logError) && (
+                <div className="rounded-[9px] bg-[var(--danger-bg)] border border-[var(--danger-border)] px-3 py-2 text-[12.5px] text-[var(--danger)] flex items-center gap-2">
+                  <AlertTriangle
+                    className="h-4 w-4 shrink-0"
+                    strokeWidth={1.7}
+                  />
+                  <span>{recorder.error || logError}</span>
+                </div>
+              )}
+            </section>
+          )}
+
+          {canPin && (
+            <button
+              type="button"
+              className="soft w-full"
+              onClick={() => window.RupiyaDevice?.pinWidget()}
+            >
+              Add home screen widget
+            </button>
+          )}
+          {/* 2. This week (Dark Card with Banknote ₹ Engraving) */}
           <section className="forest-dark-card p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center gap-2.5">
               <Headphones
@@ -632,10 +687,29 @@ export default function FamilyPage() {
                 strokeWidth={1.8}
               />
               <span className="text-[15px] font-semibold text-[var(--hero-ink)]">
-                Weekly audio recap
+                {getUiText(language, "week")}
               </span>
             </div>
 
+            <div className="font-display text-3xl">
+              {formatINR(total(weekly))}
+            </div>
+            <p>
+              {change === 0
+                ? "Same as last week"
+                : formatINR(Math.abs(change)) +
+                  (change > 0 ? " more" : " less") +
+                  " than last week"}
+              {biggest && " · Top category: " + biggest[0]}
+            </p>
+            {family &&
+              [...shares].map(([name, value]) => (
+                <div className="line" key={name}>
+                  <span>{name}</span>
+                  <strong>{formatINR(value)}</strong>
+                </div>
+              ))}
+            <h3 className="font-semibold text-sm">Weekly audio recap</h3>
             <div className="flex items-center gap-2">
               <select
                 aria-label="Weekly audio language"
@@ -783,157 +857,162 @@ export default function FamilyPage() {
           </section>
         </div>
 
-        {/* Right Column: Activity Feed with Expandable Regional Transcripts */}
-        <section className="lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[13px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
-              Activity Feed
-            </h2>
+        <div className="lg:col-span-7 space-y-5">
+          {/* Right Column: Activity feed with Expandable Regional Transcripts */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-[13px] uppercase tracking-[0.08em] font-semibold text-[var(--ink-muted)]">
+                Activity feed
+              </h2>
 
-            <div
-              role="tablist"
-              aria-label="Filter family activity feed"
-              className="inline-flex items-center rounded-[9px] bg-[var(--bg-well)] p-0.5 border border-[var(--border-hairline)]"
-            >
-              {filterTabs.map((tab) => {
-                const active = feedFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setFeedFilter(tab.id)}
-                    className={`relative px-2.5 py-1 rounded-[7px] text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                      active
-                        ? "text-[var(--ink-primary)] font-semibold"
-                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="family-filter-pill"
-                        transition={SPRING_PILL}
-                        className="absolute inset-0 rounded-[7px] bg-[var(--bg-surface-elevated)] shadow-xs"
-                      />
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
-                    <span className="relative z-10 tabular-nums text-[11px] text-[var(--ink-muted)]">
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {visibleEntries.length === 0 ? (
-            <div className="editorial-card px-4 py-8 text-center text-[13px] text-[var(--ink-muted)]">
-              {feedFilter === "flagged"
-                ? "No flagged family expenses."
-                : "No family expenses logged yet."}
-            </div>
-          ) : (
-            <ul className="editorial-card divide-y divide-[var(--border-hairline)] overflow-hidden">
-              <AnimatePresence initial={false}>
-                {visibleEntries.map((entry) => {
-                  const riskPct = Math.round(entry.prismRiskProb * 100);
-                  const summary = entry.translatedSummary || entry.englishSummary;
-                  const spokenLabel =
-                    languageLabelByCode.get(entry.spokenLanguage) ??
-                    entry.spokenLanguage;
-                  const originalTranscript =
-                    entry.cleanedDictation?.trim() ||
-                    entry.rawTranscript?.trim() ||
-                    "";
-
+              <div
+                role="tablist"
+                aria-label="Filter family activity feed"
+                className="inline-flex items-center rounded-[9px] bg-[var(--bg-well)] p-0.5 border border-[var(--border-hairline)]"
+              >
+                {filterTabs.map((tab) => {
+                  const active = feedFilter === tab.id;
                   return (
-                    <motion.li
-                      key={entry.id}
-                      layout="position"
-                      initial={{ opacity: 0, y: -8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-                      className="px-4 sm:px-5 py-4 space-y-2.5"
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setFeedFilter(tab.id)}
+                      className={`relative px-2.5 py-1 rounded-[7px] text-[12px] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? "text-[var(--ink-primary)] font-semibold"
+                          : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                      }`}
                     >
-                      {/* Top Row: Member + Spoken Language + Amount */}
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
-                            {entry.memberName}
-                          </span>
-                          <span className="shrink-0 px-2 py-0.5 rounded-full bg-[var(--bg-well)] border border-[var(--border-hairline)] text-[11px] font-medium text-[var(--ink-secondary)]">
-                            {spokenLabel}
-                          </span>
-                        </div>
-                        <span className="text-[14.5px] tabular-nums font-semibold text-[var(--ink-primary)] shrink-0">
-                          {formatINR(entry.amountInr)}
-                        </span>
-                      </div>
-
-                      {/* Full Clean Translated / English Summary */}
-                      <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
-                        {summary}
-                      </p>
-
-                      {/* Expandable Original Regional Transcript & Flag Reason */}
-                      {entry.flaggedAsLeak ? (
-                        <details className="group rounded-[10px] bg-[var(--warn-bg)] border border-[var(--warn-border)] overflow-hidden">
-                          <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-3 py-2 flex items-center justify-between gap-2 text-[12.5px] font-semibold text-[var(--warn)] select-none">
-                            <span className="inline-flex items-center gap-1.5 min-w-0">
-                              <AlertTriangle
-                                className="h-3.5 w-3.5 shrink-0"
-                                strokeWidth={1.9}
-                              />
-                              <span>Review this expense</span>
-                            </span>
-                            <ChevronDown
-                              className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-open:rotate-180"
-                              strokeWidth={2}
-                            />
-                          </summary>
-
-                          <div className="px-3 pb-3 pt-2 border-t border-[var(--warn-border)]/75 space-y-2">
-                            {entry.leakNote && (
-                              <p className="text-[12.5px] leading-relaxed text-[var(--ink-primary)]">
-                                {entry.leakNote}
-                              </p>
-                            )}
-                            <div className="text-[11.5px] font-semibold tabular-nums text-[var(--warn)]">
-                              Estimated risk {riskPct}%
-                            </div>
-                            {originalTranscript && (
-                              <blockquote className="border-l-2 border-[var(--warn)]/65 pl-3 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
-                                {originalTranscript}
-                              </blockquote>
-                            )}
-                          </div>
-                        </details>
-                      ) : originalTranscript ? (
-                        <details className="group rounded-[9px] bg-[var(--bg-well)]/55 border border-[var(--border-hairline)] overflow-hidden">
-                          <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-3 py-1.5 flex items-center justify-between gap-2 text-[12px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors select-none">
-                            <span>Original entry</span>
-                            <ChevronDown
-                              className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-open:rotate-180"
-                              strokeWidth={1.8}
-                            />
-                          </summary>
-
-                          <div className="px-3 pb-2.5 pt-2 border-t border-[var(--border-hairline)]/75">
-                            <blockquote className="border-l-2 border-[var(--border-strong)] pl-3 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
-                              {originalTranscript}
-                            </blockquote>
-                          </div>
-                        </details>
-                      ) : null}
-                    </motion.li>
+                      {active && (
+                        <motion.span
+                          layoutId="family-filter-pill"
+                          transition={SPRING_PILL}
+                          className="absolute inset-0 rounded-[7px] bg-[var(--bg-surface-elevated)] shadow-xs"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                      <span className="relative z-10 tabular-nums text-[11px] text-[var(--ink-muted)]">
+                        {tab.count}
+                      </span>
+                    </button>
                   );
                 })}
-              </AnimatePresence>
-            </ul>
-          )}
-        </section>
+              </div>
+            </div>
+
+            {visibleEntries.length === 0 ? (
+              <div className="editorial-card px-4 py-8 text-center text-[13px] text-[var(--ink-muted)]">
+                {feedFilter === "flagged"
+                  ? "No flagged expenses."
+                  : "No expenses logged yet."}
+              </div>
+            ) : (
+              <ul className="editorial-card divide-y divide-[var(--border-hairline)] overflow-hidden">
+                <AnimatePresence initial={false}>
+                  {visibleEntries.map((entry) => {
+                    const summary =
+                      entry.translatedSummary || entry.englishSummary;
+                    const spokenLabel =
+                      languageLabelByCode.get(entry.spokenLanguage) ??
+                      entry.spokenLanguage;
+                    const originalTranscript =
+                      entry.rawTranscript?.trim() ||
+                      entry.cleanedDictation?.trim() ||
+                      "";
+
+                    return (
+                      <motion.li
+                        key={entry.id}
+                        layout="position"
+                        initial={{ opacity: 0, y: -8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+                        className="px-4 sm:px-5 py-4 space-y-2.5"
+                      >
+                        {/* Top Row: Member + Spoken Language + Amount */}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[14px] font-semibold text-[var(--ink-primary)] truncate">
+                              {entry.memberName}
+                            </span>
+                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-[var(--bg-well)] border border-[var(--border-hairline)] text-[11px] font-medium text-[var(--ink-secondary)]">
+                              {spokenLabel}
+                            </span>
+                          </div>
+                          <span className="text-[14.5px] tabular-nums font-semibold text-[var(--ink-primary)] shrink-0">
+                            {formatINR(entry.amountInr)}
+                          </span>
+                        </div>
+
+                        {/* Full Clean Translated / English Summary */}
+                        <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                          {summary}
+                        </p>
+
+                        {/* Expandable Original Regional Transcript & Flag Reason */}
+                        {entry.flaggedAsLeak ? (
+                          <details className="group rounded-[10px] bg-[var(--warn-bg)] border border-[var(--warn-border)] overflow-hidden">
+                            <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-3 py-2 flex items-center justify-between gap-2 text-[12.5px] font-semibold text-[var(--warn)] select-none">
+                              <span className="inline-flex items-center gap-1.5 min-w-0">
+                                <AlertTriangle
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  strokeWidth={1.9}
+                                />
+                                <span>Review this expense</span>
+                              </span>
+                              <ChevronDown
+                                className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-open:rotate-180"
+                                strokeWidth={2}
+                              />
+                            </summary>
+
+                            <div className="px-3 pb-3 pt-2 border-t border-[var(--warn-border)]/75 space-y-2">
+                              {entry.leakNote && (
+                                <p className="text-[12.5px] leading-relaxed text-[var(--ink-primary)]">
+                                  {entry.leakNote}
+                                </p>
+                              )}
+                              {originalTranscript && (
+                                <blockquote className="border-l-2 border-[var(--warn)]/65 pl-3 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+                                  {originalTranscript}
+                                </blockquote>
+                              )}
+                            </div>
+                          </details>
+                        ) : originalTranscript ? (
+                          <details className="group rounded-[9px] bg-[var(--bg-well)]/55 border border-[var(--border-hairline)] overflow-hidden">
+                            <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-3 py-1.5 flex items-center justify-between gap-2 text-[12px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors select-none">
+                              <span>Original entry</span>
+                              <ChevronDown
+                                className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-open:rotate-180"
+                                strokeWidth={1.8}
+                              />
+                            </summary>
+
+                            <div className="px-3 pb-2.5 pt-2 border-t border-[var(--border-hairline)]/75">
+                              <blockquote className="border-l-2 border-[var(--border-strong)] pl-3 text-[12.5px] leading-relaxed text-[var(--ink-secondary)]">
+                                {originalTranscript}
+                              </blockquote>
+                            </div>
+                          </details>
+                        ) : null}
+                      </motion.li>
+                    );
+                  })}
+                </AnimatePresence>
+              </ul>
+            )}
+          </section>
+          <details>
+            <summary className="py-3 font-semibold">
+              Edit or search expenses
+            </summary>
+            <History personal={!family} full />
+          </details>
+        </div>
       </div>
     </AppShell>
   );
